@@ -1,4 +1,4 @@
-package com.connectylon.demo.controller;
+package com.connectylon.demo.integration;
 
 import java.nio.charset.StandardCharsets;
 
@@ -17,22 +17,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class ImportacaoControllerTest {
+class ImportacaoControllerIntegracaoTest {
 
     @Autowired
     private MockMvc mockMvc;
 
-    // TESTE 01 - Inicialização do MockMvc
     @Test
     void deveInicializarMockMvc() {
-
         assertNotNull(mockMvc);
     }
 
-    // TESTE 02 - Importação sem autenticação
     @Test
     void deveBloquearImportacaoSemToken() throws Exception {
-
         String conteudo = """
                 00001 Cliente Teste
                 DVR 1
@@ -52,10 +48,8 @@ class ImportacaoControllerTest {
                 .andExpect(status().isUnauthorized());
     }
 
-    // TESTE 03 - Importação com token inválido
     @Test
     void deveBloquearImportacaoComTokenInvalido() throws Exception {
-
         MockMultipartFile arquivo = new MockMultipartFile(
                 "files",
                 "cliente-teste.txt",
@@ -72,10 +66,8 @@ class ImportacaoControllerTest {
                 .andExpect(status().isUnauthorized());
     }
 
-    // TESTE 04 - Histórico sem autenticação
     @Test
     void deveBloquearHistoricoSemToken() throws Exception {
-
         mockMvc.perform(
                 get("/api/v1/importacoes"))
                 .andExpect(status().isUnauthorized());

@@ -14,23 +14,28 @@ class CadastrosTest {
     // Validação de endereços IPv4
 
     @Test
-    void deveAceitarIpValido() {
+    void deveAceitarIpv4Valido() {
         assertTrue(Cadastros.ipv4("192.168.1.100"));
     }
 
     @Test
-    void deveRejeitarIpInvalido() {
+    void deveAceitarIpv4NosLimites() {
+        assertTrue(Cadastros.ipv4("0.0.0.0"));
+        assertTrue(Cadastros.ipv4("255.255.255.255"));
+    }
+
+    @Test
+    void deveRejeitarIpv4ComOctetoAcimaDoLimite() {
         assertFalse(Cadastros.ipv4("999.999.999.999"));
+        assertFalse(Cadastros.ipv4("256.0.0.1"));
     }
 
     @Test
-    void deveRejeitarIpIncompleto() {
+    void deveRejeitarIpv4IncompletoOuNaoNumerico() {
         assertFalse(Cadastros.ipv4("192.168.1"));
-    }
-
-    @Test
-    void deveRejeitarIpComLetras() {
         assertFalse(Cadastros.ipv4("abc.def.ghi.jkl"));
+        assertFalse(Cadastros.ipv4("192.168.1.1.1"));
+        assertFalse(Cadastros.ipv4("-1.168.1.1"));
     }
 
     // Validação de máscaras de sub-rede
@@ -40,6 +45,20 @@ class CadastrosTest {
         assertDoesNotThrow(() ->
             Cadastros.validar("DVR_NVR", Map.of(
                 "mascaraSubRede", "255.255.255.0"
+            ))
+        );
+    }
+
+    @Test
+    void deveAceitarMascarasContiguasNosLimites() {
+        assertDoesNotThrow(() ->
+            Cadastros.validar("DVR_NVR", Map.of(
+                "mascaraSubRede", "0.0.0.0"
+            ))
+        );
+        assertDoesNotThrow(() ->
+            Cadastros.validar("DVR_NVR", Map.of(
+                "mascaraSubRede", "255.255.255.255"
             ))
         );
     }
@@ -85,6 +104,20 @@ class CadastrosTest {
     }
 
     @Test
+    void deveAceitarPortasNosLimites() {
+        assertDoesNotThrow(() ->
+            Cadastros.validar("DVR_NVR", Map.of(
+                "portaServidor", 1
+            ))
+        );
+        assertDoesNotThrow(() ->
+            Cadastros.validar("DVR_NVR", Map.of(
+                "portaHttp", 65535
+            ))
+        );
+    }
+
+    @Test
     void deveRejeitarPortaAcimaDoLimite() {
         assertThrows(ResponseStatusException.class, () ->
             Cadastros.validar("DVR_NVR", Map.of(
@@ -98,6 +131,15 @@ class CadastrosTest {
         assertThrows(ResponseStatusException.class, () ->
             Cadastros.validar("DVR_NVR", Map.of(
                 "portaHttp", 0
+            ))
+        );
+    }
+
+    @Test
+    void deveRejeitarPortaFracionaria() {
+        assertThrows(ResponseStatusException.class, () ->
+            Cadastros.validar("DVR_NVR", Map.of(
+                "portaHttp", 80.5
             ))
         );
     }

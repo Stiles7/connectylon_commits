@@ -1,4 +1,4 @@
-package com.connectylon.demo;
+package com.connectylon.demo.importer;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -8,14 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import org.junit.jupiter.api.Test;
 
-import com.connectylon.demo.importer.MoniParserService;
+import com.connectylon.demo.importer.support.MoniFixture;
 
-class MoniParserTest {
+class MoniParserSecoesTest {
     @Test
-    void identificaSecoes() {
-        var p = MoniParserService.parse(
-                "00042 Exemplo\nM-2027 I-2078\nIP / PORTA INTERNO\nPorta Servidor - 8001\nIP / PORTA EXTERNO\nPorta - 9001\nMÓDULO ETHERNET\nPorta - 9090"
-                        .getBytes(StandardCharsets.UTF_8));
+    void deveIdentificarSecoesDvrECentral() {
+        var p = MoniParserService.parse(MoniFixture.DVR_E_CENTRAL.getBytes(StandardCharsets.UTF_8));
         assertEquals("00042", p.get("codigo"));
         var e = (List<?>) p.get("equipamentos");
         assertEquals(2, e.size());
@@ -28,10 +26,8 @@ class MoniParserTest {
     }
 
     @Test
-    void sinalizaRepeticao() {
-        var p = MoniParserService
-                .parse("00042 Exemplo\nIP / PORTA INTERNO\nPorta HTTP - 80\nIP / PORTA INTERNO\nPorta HTTP - 81"
-                        .getBytes(StandardCharsets.UTF_8));
+    void deveSinalizarRepeticaoDeSecao() {
+        var p = MoniParserService.parse(MoniFixture.SECAO_REPETIDA.getBytes(StandardCharsets.UTF_8));
         assertFalse(((List<?>) p.get("pendencias")).isEmpty());
     }
 }

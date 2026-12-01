@@ -1,4 +1,4 @@
-package com.connectylon.demo;
+package com.connectylon.demo.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.Test;
@@ -9,7 +9,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest
 @ActiveProfiles("test")
-class AmbienteTest {
+class AmbienteIntegracaoTest {
 
     @Autowired
     private JdbcTemplate db;
