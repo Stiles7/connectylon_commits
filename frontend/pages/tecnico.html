@@ -11,16 +11,16 @@
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-	<link rel="stylesheet" href="../assets/technician-app.css">
+	<link rel="stylesheet" href="../assets/technician-app.css?v=21">
 	<script src="../assets/pwa.js" defer></script>
 	<script src="../assets/client-data.js" defer></script>
-	<script src="../assets/technician-app.js" defer></script>
+	<script src="../assets/technician-app.js?v=21" defer></script>
 </head>
 <body class="technician-app-body">
 	<main class="tech-app" id="tech-app">
 		<section class="tech-screen tech-login-screen" data-screen="login" aria-labelledby="tech-login-title">
 			<div class="tech-login-brand">
-				<img src="../assets/img/connect-ylon-stacked-dark.svg" alt="Connect Ylon">
+				<img src="../assets/img/connect-ylon-stacked-light.svg" alt="Connect Ylon">
 				<p id="tech-login-title">Consulta rápida de dados técnicos</p>
 			</div>
 
@@ -77,16 +77,16 @@
 				<section class="tech-update-card" aria-labelledby="tech-update-title">
 					<div class="tech-update-heading">
 						<span class="tech-update-dot" aria-hidden="true"></span>
-						<h2 id="tech-update-title">Dados deste dispositivo</h2>
+						<h2 id="tech-update-title">Novos dados disponíveis</h2>
 					</div>
-					<p>Os cadastros exibidos são demonstrativos e estão incluídos no app.</p>
-					<button class="tech-primary-button tech-sync-button" id="tech-sync" type="button">Verificar sincronização</button>
+					<p>3 clientes novos e 5 alterações</p>
+					<button class="tech-primary-button tech-sync-button" id="tech-sync" type="button">Atualizar dados</button>
 				</section>
 
 				<section class="tech-sync-card" aria-label="Estado da conexão">
 					<div>
-						<p>Disponibilidade</p>
-						<strong id="tech-sync-status">Verificando conexão...</strong>
+						<p>Última sincronização</p>
+						<strong id="tech-sync-time">Hoje, 08:12</strong>
 					</div>
 					<span class="tech-online-state" id="tech-online-state">
 						<span class="tech-status-dot" aria-hidden="true"></span>

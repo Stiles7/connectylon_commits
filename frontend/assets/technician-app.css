@@ -302,7 +302,7 @@ body.technician-app-body {
 
 .tech-home-content {
 	display: grid;
-	gap: 14px;
+	gap: 10px;
 	padding: 30px 16px 20px;
 }
 
@@ -315,7 +315,8 @@ body.technician-app-body {
 
 .tech-client-list {
 	display: grid;
-	gap: 10px;
+	border-top: 1px solid var(--tech-line);
+	background: transparent;
 }
 
 .tech-client-row {
@@ -326,9 +327,10 @@ body.technician-app-body {
 	justify-content: space-between;
 	gap: 12px;
 	padding: 12px 14px 12px 16px;
-	border: 1px solid var(--tech-line);
-	border-radius: 15px;
-	background: #fff;
+	border: 0;
+	border-bottom: 1px solid var(--tech-line);
+	border-radius: 0;
+	background: transparent;
 	color: var(--tech-ink);
 	text-align: left;
 	cursor: pointer;
@@ -336,7 +338,6 @@ body.technician-app-body {
 
 .tech-client-row:active {
 	background: #f7faff;
-	border-color: #b7c8e3;
 }
 
 .tech-client-row-copy {
@@ -370,8 +371,7 @@ body.technician-app-body {
 }
 
 .tech-update-card {
-	margin-top: 40px;
-	padding: 16px;
+	padding: 16px 16px 8px;
 	border: 1px solid #c1d9ff;
 	border-radius: 15px;
 	background: #eff5ff;
@@ -385,7 +385,7 @@ body.technician-app-body {
 
 .tech-update-heading h2 {
 	margin: 0;
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 700;
 }
 
@@ -399,15 +399,17 @@ body.technician-app-body {
 }
 
 .tech-update-card p {
-	margin: 6px 0 10px 21px;
+	margin: 4px 0 4px 21px;
 	color: var(--tech-muted);
 	font-size: 12px;
 	line-height: 1.4;
 }
 
 .tech-sync-button {
-	min-height: 34px;
+	width: 150px;
+	min-height: 30px;
 	padding: 0 16px;
+	background: #214ed8;
 	font-size: 12px;
 }
 
@@ -590,7 +592,7 @@ body.technician-app-body {
 }
 
 .tech-client-header {
-	min-height: 88px;
+	min-height: 76px;
 }
 
 .tech-client-header h1 {
@@ -613,9 +615,9 @@ body.technician-app-body {
 	justify-content: space-between;
 	gap: 10px;
 	padding: 14px 15px;
-	border: 1px solid var(--tech-line);
-	border-radius: 16px;
-	background: #fff;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
 }
 
 .tech-client-summary h2 {
@@ -653,8 +655,11 @@ body.technician-app-body {
 .tech-equipment-card {
 	overflow: hidden;
 	border: 1px solid var(--tech-line);
-	border-radius: 16px;
-	background: #fff;
+	border-top: 0;
+	border-right: 0;
+	border-left: 0;
+	border-radius: 0;
+	background: transparent;
 }
 
 .tech-equipment-title {
@@ -665,6 +670,7 @@ body.technician-app-body {
 	gap: 10px;
 	padding: 10px 15px;
 	border-bottom: 1px solid var(--tech-line);
+	background: #eaf2ff;
 	font-size: 15px;
 }
 

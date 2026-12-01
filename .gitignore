@@ -1,0 +1,30 @@
+# Credenciais e variáveis de ambiente
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Arquivos de importação Moni
+moni-*.txt
+
+# Java e Maven
+**/target/
+*.class
+
+# JavaScript
+node_modules/
+
+# Relatórios de testes
+playwright-report/
+test-results/
+coverage/
+
+# Logs
+*.log
+
+# Sistema operacional
+.DS_Store
+Thumbs.db

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'connect-ylon-shell-v5';
+const CACHE_NAME = 'connect-ylon-shell-v21';
 const APP_SHELL = [
 	'./',
 	'./index.html',
@@ -16,8 +16,8 @@ const APP_SHELL = [
 	'./assets/css/audit.css',
 	'./assets/css/users.css',
 	'./assets/css/login.css',
-	'./assets/technician-app.css',
-	'./assets/technician-app.js',
+	'./assets/technician-app.css?v=21',
+	'./assets/technician-app.js?v=21',
 	'./assets/pwa.js',
 	'./assets/client-data.js',
 	'./assets/sidebar.js',

@@ -103,13 +103,13 @@ function renderResults(query) {
 
 function openSearch(query) {
 	const wasOnResults = activeScreen === 'results';
-	currentQuery = query.trim();
+	currentQuery = query;
 	searchInputs.forEach((input) => {
 		input.value = currentQuery;
 	});
 	renderResults(currentQuery);
 	showScreen('results');
-	const route = `pesquisa?q=${encodeURIComponent(currentQuery)}`;
+	const route = `pesquisa?q=${encodeURIComponent(currentQuery.trim())}`;
 	if (wasOnResults) {
 		replaceRoute(route);
 		return;
@@ -266,13 +266,11 @@ async function copyValue(value, label, row) {
 }
 
 function updateConnectionStatus() {
-	const status = document.querySelector('#tech-sync-status');
 	const onlineState = document.querySelector('#tech-online-state');
 	const onlineLabel = document.querySelector('#tech-online-label');
 	const isOnline = navigator.onLine;
 	const hasOfflineShell = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
 
-	status.textContent = isOnline ? 'Dados de demonstração locais' : 'Dados locais disponíveis';
 	onlineLabel.textContent = isOnline
 		? (hasOfflineShell ? 'Offline pronto' : 'Online')
 		: 'Sem conexão';
