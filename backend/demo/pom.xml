@@ -92,6 +92,16 @@
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-postgresql</artifactId>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -147,5 +157,64 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<profile>
+			<id>integration-tests</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-failsafe-plugin</artifactId>
+						<executions>
+							<execution>
+								<goals>
+									<goal>integration-test</goal>
+									<goal>verify</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<includes>
+								<include>**/integration/**/*IT.java</include>
+							</includes>
+							<failIfNoTests>true</failIfNoTests>
+							<forkCount>1</forkCount>
+							<reuseForks>true</reuseForks>
+							<environmentVariables>
+								<DATA_KEY>MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=</DATA_KEY>
+							</environmentVariables>
+							<excludedEnvironmentVariables>
+								<excludedEnvironmentVariable>DB_URL</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>DB_USERNAME</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>DB_PASSWORD</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>BOOTSTRAP_CNPJ</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>BOOTSTRAP_EMAIL</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>BOOTSTRAP_PASSWORD</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_DATASOURCE_URL</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_DATASOURCE_USERNAME</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_DATASOURCE_PASSWORD</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_DATASOURCE_JNDI_NAME</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_DATASOURCE_HIKARI_JDBC_URL</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_DATASOURCE_HIKARI_USERNAME</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_DATASOURCE_HIKARI_PASSWORD</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_FLYWAY_URL</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_FLYWAY_USER</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_FLYWAY_PASSWORD</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_FLYWAY_ENABLED</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_FLYWAY_LOCATIONS</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_APPLICATION_JSON</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_CONFIG_LOCATION</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_CONFIG_ADDITIONAL_LOCATION</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>SPRING_PROFILES_ACTIVE</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>JAVA_TOOL_OPTIONS</excludedEnvironmentVariable>
+								<excludedEnvironmentVariable>JDK_JAVA_OPTIONS</excludedEnvironmentVariable>
+							</excludedEnvironmentVariables>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

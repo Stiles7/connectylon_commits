@@ -34,6 +34,19 @@ Após criar o gerente, remova as três variáveis BOOTSTRAP da próxima execuç�
 ## API
 Prefixo `/api/v1`; `/api/health` permanece público. Login POST `/auth/login` com `{ "empresa":"CNPJ de 14 dígitos", "email":"...", "senha":"..." }`. Resposta accessToken, refreshToken, perfil, expiresIn. Envie `Authorization: Bearer <accessToken>`. Refresh POST `/auth/refresh` com `{"refresh":"..."}`. Logout POST `/auth/logout`.
 
+## Testes automatizados do backend
+
+Execute os comandos na pasta `backend/demo`, com JDK 27 e Maven Wrapper 3.9.11:
+
+```powershell
+.\mvnw.cmd test
+.\mvnw.cmd -Pintegration-tests verify
+```
+
+`test` executa somente os testes unitários e não requer Docker. O perfil `integration-tests` executa os testes unitários e, nas fases Maven `integration-test` e `verify`, os testes `*IT.java` com PostgreSQL temporário `postgres:17.12-alpine3.24`. O Docker Engine precisa estar ativo. O Testcontainers usa porta dinâmica e o Spring encerra o container ao fechar o contexto de teste.
+
+As conexões do perfil `test` são fornecidas pelo `@ServiceConnection`; se essa configuração não for carregada, a URL com domínio reservado `.invalid` falha em vez de recorrer ao PostgreSQL local. O Failsafe exclui as variáveis configuradas de banco, Flyway, bootstrap e configuração Spring do ambiente herdado do Maven e sobrescreve `DATA_KEY` no processo de testes com uma chave fictícia. Não é necessário configurar manualmente a chave. O usuário e a senha usados dentro do container também são fictícios.
+
 | Método | Rota | Corpo / parâmetros |
 |---|---|---|
 | GET | /clientes | q, page, size |
