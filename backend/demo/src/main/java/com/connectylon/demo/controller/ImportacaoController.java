@@ -228,7 +228,7 @@ public class ImportacaoController {
             
             }var c = itens.stream().filter(x -> codigo.equals(x.get("codigo"))).findFirst().orElseThrow(() -> erro(HttpStatus.NOT_FOUND, "Item não encontrado"));
             if (!((List<?>) c.get("pendencias")).isEmpty()) {
-                throw erro(HttpStatus.UNPROCESSABLE_ENTITY, "Corrija as pendências");
+                throw erro(HttpStatus.UNPROCESSABLE_CONTENT, "Corrija as pendências");
             
             }if (!(sel.get("alteracoes") instanceof List<?> keys)) {
                 throw erro(HttpStatus.BAD_REQUEST, "Selecione alterações");

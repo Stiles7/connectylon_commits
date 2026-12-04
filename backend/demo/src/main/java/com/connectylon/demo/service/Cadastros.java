@@ -128,14 +128,14 @@ public class Cadastros {
             }if (k.startsWith("porta")) {
                 long p = numero(dados, k);
                 if (p < 1 || p > 65535) {
-                    throw erro(HttpStatus.UNPROCESSABLE_ENTITY, "Porta inválida: " + k);
+                    throw erro(HttpStatus.UNPROCESSABLE_CONTENT, "Porta inválida: " + k);
             
                 }} else {
                 if (!(v instanceof String s) || s.length() > 1000) {
                     throw erro(HttpStatus.BAD_REQUEST, "Campo inválido: " + k);
                 
                 }if (Set.of("ipInterno", "ipExterno", "ipLocal", "gateway", "servidorDns", "mascaraSubRede").contains(k) && !ipv4(s)) {
-                    throw erro(HttpStatus.UNPROCESSABLE_ENTITY, "IPv4 inválido: " + k);
+                    throw erro(HttpStatus.UNPROCESSABLE_CONTENT, "IPv4 inválido: " + k);
                 
                 }if (k.equals("mascaraSubRede")) {
                     long mask = 0;
@@ -144,7 +144,7 @@ public class Cadastros {
                     
                     }long inv = (~mask) & 0xffffffffL;
                     if ((inv & (inv + 1)) != 0) {
-                        throw erro(HttpStatus.UNPROCESSABLE_ENTITY, "Máscara inválida");
+                        throw erro(HttpStatus.UNPROCESSABLE_CONTENT, "Máscara inválida");
                 
                     }}
             }
