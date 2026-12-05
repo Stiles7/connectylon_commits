@@ -27,6 +27,7 @@ import static com.connectylon.demo.service.Cadastros.numero;
 import static com.connectylon.demo.service.Cadastros.texto;
 import static com.connectylon.demo.service.Cadastros.validar;
 import com.connectylon.demo.service.Json;
+import com.connectylon.demo.service.AuthAuditService;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -34,10 +35,12 @@ public class CadastroController {
 
     private final Cadastros s;
     private final BCryptPasswordEncoder encoder;
+    private final AuthAuditService authAudit;
 
-    public CadastroController(Cadastros s, BCryptPasswordEncoder encoder) {
+    public CadastroController(Cadastros s, BCryptPasswordEncoder encoder, AuthAuditService authAudit) {
         this.s = s;
         this.encoder = encoder;
+        this.authAudit = authAudit;
     }
 
     boolean gerente() {
@@ -195,7 +198,10 @@ public class CadastroController {
         
         }var u = s.um("SELECT nome,perfil,ativo FROM usuarios WHERE id=? AND empresa_id=?", id, s.empresa());
         s.db.update("UPDATE usuarios SET nome=?,perfil=?,ativo=? WHERE id=? AND empresa_id=?", b.containsKey("nome") ? texto(b, "nome", 150) : u.get("nome"), b.containsKey("perfil") ? perfil(b) : u.get("perfil"), b.getOrDefault("ativo", u.get("ativo")), id, s.empresa());
-        s.db.update("DELETE FROM sessoes WHERE usuario_id=?", id);
+        int sessoesRevogadas = s.db.update("DELETE FROM sessoes WHERE usuario_id=?", id);
+        if (sessoesRevogadas > 0) {
+            authAudit.registrar("SESSOES_REVOGADAS", s.empresa(), id);
+        }
         s.audit("EDITAR_USUARIO", id);
     }
 
@@ -204,7 +210,10 @@ public class CadastroController {
     public void reset(@PathVariable long id, @RequestBody Map<String, Object> b) {
         s.um("SELECT id FROM usuarios WHERE id=? AND empresa_id=?", id, s.empresa());
         s.db.update("UPDATE usuarios SET senha_hash=? WHERE id=? AND empresa_id=?", senha(b), id, s.empresa());
-        s.db.update("DELETE FROM sessoes WHERE usuario_id=?", id);
+        int sessoesRevogadas = s.db.update("DELETE FROM sessoes WHERE usuario_id=?", id);
+        if (sessoesRevogadas > 0) {
+            authAudit.registrar("SESSOES_REVOGADAS", s.empresa(), id);
+        }
         s.audit("RESET_SENHA", id);
     }
 

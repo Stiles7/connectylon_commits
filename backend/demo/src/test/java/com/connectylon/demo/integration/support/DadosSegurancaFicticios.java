@@ -68,6 +68,14 @@ public final class DadosSegurancaFicticios {
     public void limpar() {
         for (long empresaId : empresasCriadas) {
             db.update(
+                    "DELETE FROM auth_eventos WHERE empresa_id=? OR usuario_id IN (SELECT id FROM usuarios WHERE empresa_id=?)",
+                    empresaId,
+                    empresaId);
+            db.update(
+                    "DELETE FROM auth_refresh_consumidos WHERE empresa_id=? OR usuario_id IN (SELECT id FROM usuarios WHERE empresa_id=?)",
+                    empresaId,
+                    empresaId);
+            db.update(
                     "DELETE FROM sessoes WHERE usuario_id IN (SELECT id FROM usuarios WHERE empresa_id=?)",
                     empresaId);
             db.update(

@@ -21,6 +21,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.connectylon.demo.service.AuthAuditService;
+import com.connectylon.demo.service.AuthRateLimitService;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -53,7 +56,12 @@ public class Seguranca {
     }
 
     @Bean
-    SecurityFilterChain chain(HttpSecurity h, JdbcTemplate db) throws Exception {
+    SecurityFilterChain chain(
+            HttpSecurity h,
+            JdbcTemplate db,
+            AuthRateLimitService rateLimit,
+            AuthAuditService audit,
+            ClientAddressResolver addressResolver) throws Exception {
         h.csrf(c -> c.disable()).cors(c -> c.configurationSource(r -> {
             CorsConfiguration x = new CorsConfiguration();
             x.setAllowedOrigins(Arrays.asList(System.getenv()
@@ -79,6 +87,8 @@ public class Seguranca {
                                         "/api/v1/clientes/*", "/api/v1/sync/**")
                                 .authenticated().requestMatchers("/api/v1/auth/logout", "/api/v1/sync/confirmar")
                                 .authenticated().anyRequest().hasRole("GERENCIA"));
+        h.addFilterBefore(new AuthRateLimitFilter(rateLimit, audit, addressResolver),
+                UsernamePasswordAuthenticationFilter.class);
         h.addFilterBefore(new OncePerRequestFilter() {
             protected void doFilterInternal(HttpServletRequest r, HttpServletResponse p, FilterChain f)
                     throws java.io.IOException, ServletException {

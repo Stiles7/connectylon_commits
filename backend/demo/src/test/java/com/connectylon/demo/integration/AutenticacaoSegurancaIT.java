@@ -27,6 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.connectylon.demo.integration.support.DadosSegurancaFicticios;
 import com.connectylon.demo.integration.support.DadosSegurancaFicticios.Empresa;
@@ -123,6 +124,110 @@ class AutenticacaoSegurancaIT {
         assertFalse(
                 senhaIncorretaResult.getResponse().getContentAsString().contains(usuario.email()),
                 "A resposta de erro não deve expor o email");
+    }
+
+    @Test
+    void deveLimitarTentativasDoMesmoParSemBloquearUsuarioEmOutroEndereco() throws Exception {
+        Usuario usuario = criarUsuario("empresa-rate-limit", "GERENCIA", true);
+        Map<String, String> senhaIncorreta = Map.of(
+                "empresa", usuario.empresa().cnpj(),
+                "email", usuario.email(),
+                "senha", "Outra-Senha-Ficticia-93!");
+
+        for (int tentativa = 0; tentativa < 5; tentativa++) {
+            assertEquals(
+                    401,
+                    status(performPostFrom(LOGIN, senhaIncorreta, null, "198.51.100.41")),
+                    "As tentativas iniciais devem preservar a resposta genérica de autenticação");
+        }
+
+        MvcResult bloqueada = performPostFrom(LOGIN, senhaIncorreta, null, "198.51.100.41");
+        assertEquals(429, status(bloqueada), "Tentativas excessivas do mesmo par devem ser limitadas");
+        assertTrue(
+                bloqueada.getResponse().getHeader("Retry-After") != null,
+                "Resposta 429 deve informar o período de recuperação");
+
+        MvcResult enderecoAlternativo = performPostFrom(LOGIN, credenciais(usuario), null, "198.51.100.42");
+        assertEquals(
+                200,
+                status(enderecoAlternativo),
+                "Limitar um par origem/conta não deve bloquear globalmente a conta legítima");
+
+        Long eventosLimitados = db.queryForObject(
+                "SELECT count(*) FROM auth_eventos WHERE empresa_id=? AND usuario_id=? AND evento='RATE_LIMIT_PAR'",
+                Long.class,
+                usuario.empresa().id(),
+                usuario.id());
+        assertEquals(1L, eventosLimitados, "O evento de limitação deve ser auditado uma vez");
+    }
+
+    @Test
+    void deveAuditarTentativasDistribuidasSemBloquearGlobalmenteAConta() throws Exception {
+        Usuario usuario = criarUsuario("empresa-tentativas-distribuidas", "GERENCIA", true);
+        Map<String, String> senhaIncorreta = Map.of(
+                "empresa", usuario.empresa().cnpj(),
+                "email", usuario.email(),
+                "senha", "Outra-Senha-Ficticia-93!");
+
+        for (int tentativa = 0; tentativa < 21; tentativa++) {
+            assertEquals(
+                    401,
+                    status(performPostFrom(
+                            LOGIN,
+                            senhaIncorreta,
+                            null,
+                            "198.51.100." + (60 + tentativa))),
+                    "Tentativa distribuída deve manter resposta genérica");
+        }
+
+        assertEquals(
+                1L,
+                db.queryForObject(
+                        "SELECT count(*) FROM auth_eventos WHERE empresa_id=? AND usuario_id=? AND evento='TENTATIVAS_DISTRIBUIDAS'",
+                        Long.class,
+                        usuario.empresa().id(),
+                        usuario.id()),
+                "O limiar de tentativa distribuída deve gerar somente um evento");
+        MvcResult acessoLegitimo = performPostFrom(
+                LOGIN,
+                credenciais(usuario),
+                null,
+                "198.51.100.90");
+        assertEquals(200, status(acessoLegitimo), "Tentativas distribuídas não devem bloquear globalmente a conta");
+    }
+
+    @Test
+    void deveAuditarAutenticacaoRefreshReplayELogoutSemGuardarCredenciais() throws Exception {
+        Usuario usuario = criarUsuario("empresa-auditoria-auth", "GERENCIA", true);
+        Map<String, String> senhaIncorreta = Map.of(
+                "empresa", usuario.empresa().cnpj(),
+                "email", usuario.email(),
+                "senha", "Outra-Senha-Ficticia-93!");
+        assertEquals(401, status(performPost(LOGIN, senhaIncorreta, null)));
+
+        Tokens tokens = autenticar(usuario);
+        Tokens renovados = tokens(performPost(REFRESH, Map.of("refresh", tokens.refresh()), null));
+        assertEquals(401, status(performPost(REFRESH, Map.of("refresh", tokens.refresh()), null)));
+        assertEquals(204, status(performPost("/api/v1/auth/logout", Map.of(), renovados.access())));
+
+        List<String> eventos = db.queryForList(
+                "SELECT evento FROM auth_eventos WHERE empresa_id=? AND usuario_id=? ORDER BY id",
+                String.class,
+                usuario.empresa().id(),
+                usuario.id());
+        assertTrue(eventos.contains("LOGIN_INVALIDO"));
+        assertTrue(eventos.contains("LOGIN_SUCESSO"));
+        assertTrue(eventos.contains("REFRESH_SUCESSO"));
+        assertTrue(eventos.contains("REFRESH_REUTILIZADO"));
+        assertTrue(eventos.contains("LOGOUT"));
+
+        List<String> colunas = db.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='auth_eventos'",
+                String.class);
+        assertFalse(colunas.contains("senha"), "Auditoria não deve ter coluna de senha");
+        assertFalse(colunas.contains("token"), "Auditoria não deve ter coluna de token");
+        assertFalse(colunas.contains("email"), "Auditoria não deve armazenar email");
+        assertFalse(colunas.contains("ip"), "Auditoria não deve armazenar IP em claro");
     }
 
     @Test
@@ -308,6 +413,14 @@ class AutenticacaoSegurancaIT {
                 "Gerência deve desativar usuário da própria empresa");
         assertEquals(401, statusGet(STATUS_SYNC, tokensTecnico.access()), "Sessão do usuário inativo deve ser revogada");
         assertEquals(0, quantidadeSessoes(tecnico.id()), "Desativação deve remover as sessões do usuário");
+        assertEquals(
+                1L,
+                db.queryForObject(
+                        "SELECT count(*) FROM auth_eventos WHERE evento='SESSOES_REVOGADAS' AND empresa_id=? AND usuario_id=?",
+                        Long.class,
+                        gerente.empresa().id(),
+                        tecnico.id()),
+                "Revogação de sessões deve ser auditada por empresa e usuário");
     }
 
     @Test
@@ -405,6 +518,14 @@ class AutenticacaoSegurancaIT {
         assertEquals(
                 empresaB.id(),
                 db.queryForObject("SELECT empresa_id FROM usuarios WHERE id=?", Long.class, gerenteB.id()));
+        assertEquals(
+                0L,
+                db.queryForObject(
+                        "SELECT count(*) FROM auth_eventos WHERE empresa_id=? AND usuario_id=?",
+                        Long.class,
+                        empresaA.id(),
+                        gerenteB.id()),
+                "Evento de autenticação de outra empresa não deve ser associado ao tenant A");
     }
 
     @Test
@@ -474,6 +595,11 @@ class AutenticacaoSegurancaIT {
     }
 
     private MvcResult performPost(String caminho, Map<String, ?> corpo, String bearer) throws Exception {
+        return performPostFrom(caminho, corpo, bearer, "127.0.0.1");
+    }
+
+    private MvcResult performPostFrom(String caminho, Map<String, ?> corpo, String bearer, String endereco)
+            throws Exception {
         var requisicao = post(caminho).contentType(MediaType.APPLICATION_JSON);
         if (corpo != null) {
             requisicao.content(Json.escrever(corpo));
@@ -481,6 +607,10 @@ class AutenticacaoSegurancaIT {
         if (bearer != null) {
             requisicao.header("Authorization", "Bearer " + bearer);
         }
+        requisicao = requisicao.with((RequestPostProcessor) request -> {
+            request.setRemoteAddr(endereco);
+            return request;
+        });
         return mockMvc.perform(requisicao).andReturn();
     }
 

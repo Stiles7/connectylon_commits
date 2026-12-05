@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import static com.connectylon.demo.security.Seguranca.atual;
 import com.connectylon.demo.service.Cadastros;
+import com.connectylon.demo.service.AuthAuditService;
 import static com.connectylon.demo.service.Cadastros.erro;
 import static com.connectylon.demo.service.Cadastros.numero;
 import static com.connectylon.demo.service.Cadastros.texto;
@@ -25,9 +26,11 @@ import static com.connectylon.demo.service.Cadastros.texto;
 public class SyncController {
 
     private final Cadastros s;
+    private final AuthAuditService authAudit;
 
-    public SyncController(Cadastros s) {
+    public SyncController(Cadastros s, AuthAuditService authAudit) {
         this.s = s;
+        this.authAudit = authAudit;
     }
 
     @GetMapping("/sync/status")
@@ -80,7 +83,11 @@ public class SyncController {
         }var d = s.um("SELECT d.usuario_id FROM dispositivos d JOIN usuarios u ON u.id=d.usuario_id WHERE d.id=? AND u.empresa_id=?", id, s.empresa());
         s.db.update("UPDATE dispositivos SET ativo=? WHERE id=?", ativo, id);
         if (!ativo) {
-            s.db.update("DELETE FROM sessoes WHERE usuario_id=?", d.get("usuario_id"));
+            long usuarioId = ((Number) d.get("usuario_id")).longValue();
+            int sessoesRevogadas = s.db.update("DELETE FROM sessoes WHERE usuario_id=?", usuarioId);
+            if (sessoesRevogadas > 0) {
+                authAudit.registrar("SESSOES_REVOGADAS", s.empresa(), usuarioId);
+            }
         
         }s.audit("ALTERAR_DISPOSITIVO", id);
     }

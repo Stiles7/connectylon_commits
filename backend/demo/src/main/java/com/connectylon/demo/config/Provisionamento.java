@@ -2,23 +2,33 @@
 package com.connectylon.demo.config;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
+
+import com.connectylon.demo.dto.LoginRequest;
+
+import jakarta.validation.Validator;
 
 @Component
 public class Provisionamento implements CommandLineRunner {
 
     private final JdbcTemplate db;
     private final BCryptPasswordEncoder encoder;
+    private final Environment environment;
+    private final Validator validator;
 
     public Provisionamento(JdbcTemplate db,
-                            BCryptPasswordEncoder encoder) {
+                            BCryptPasswordEncoder encoder,
+                            Environment environment,
+                            Validator validator) {
         this.db = db;
         this.encoder = encoder;
+        this.environment = environment;
+        this.validator = validator;
     }
 
     @Override
@@ -26,24 +36,18 @@ public class Provisionamento implements CommandLineRunner {
 
         System.out.println("[BOOTSTRAP] Iniciando provisionamento...");
 
-        String c = System.getenv("BOOTSTRAP_CNPJ");
-        String e = System.getenv("BOOTSTRAP_EMAIL");
-        String p = System.getenv("BOOTSTRAP_PASSWORD");
-
-        // Verifica se as variáveis foram configuradas
-        System.out.println("[BOOTSTRAP] CNPJ configurado: " + (c != null));
-        System.out.println("[BOOTSTRAP] Email configurado: " + (e != null));
-        System.out.println("[BOOTSTRAP] Senha configurada: " + (p != null));
+        String c = environment.getProperty("BOOTSTRAP_CNPJ");
+        String e = environment.getProperty("BOOTSTRAP_EMAIL");
+        String p = environment.getProperty("BOOTSTRAP_PASSWORD");
 
         if (c == null && e == null && p == null) {
             System.out.println("[BOOTSTRAP] Nenhuma variável configurada.");
             return;
         }
 
-        // Valida as informações recebidas
-        if (c == null || !c.matches("\\d{14}")
-                || e == null || e.isBlank()
-                || p == null || p.length() < 12
+        LoginRequest credenciais = new LoginRequest(c, e, p).normalizado();
+        if (!validator.validate(credenciais).isEmpty()
+                || p.length() < 12
                 || p.getBytes(StandardCharsets.UTF_8).length > 72) {
 
             throw new IllegalStateException(
@@ -55,7 +59,7 @@ public class Provisionamento implements CommandLineRunner {
         var ids = db.queryForList(
             "SELECT id FROM empresas WHERE cnpj=? AND ativo",
             Long.class,
-            c
+            credenciais.empresa()
         );
 
         if (ids.size() != 1) {
@@ -76,8 +80,8 @@ public class Provisionamento implements CommandLineRunner {
             """,
             ids.get(0),
             "Gerência",
-            e.toLowerCase(Locale.ROOT),
-            encoder.encode(p)
+            credenciais.email(),
+            encoder.encode(credenciais.senha())
         );
 
         if (resultado > 0) {

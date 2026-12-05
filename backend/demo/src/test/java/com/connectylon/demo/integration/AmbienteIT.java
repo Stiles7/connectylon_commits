@@ -77,12 +77,12 @@ class AmbienteIT {
     }
 
     @Test
-    void deveAplicarAsMigrationsV1EV2() {
+    void deveAplicarAsMigrationsV1AV3() {
         List<String> versoes = db.queryForList(
             "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String.class
         );
 
-        assertEquals(List.of("1", "2"), versoes);
+        assertEquals(List.of("1", "2", "3"), versoes);
     }
 }
