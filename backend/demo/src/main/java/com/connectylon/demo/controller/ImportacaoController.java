@@ -42,12 +42,11 @@ public class ImportacaoController {
         this.s = s;
     }
 
-    @SuppressWarnings("unchecked")
     static List<Map<String, Object>> lista(Object o) {
-        if (!(o instanceof List<?>)) {
+        if (!(o instanceof List<?> valores)) {
             throw erro(HttpStatus.BAD_REQUEST, "Lista esperada");
-        
-        }return (List<Map<String, Object>>) o;
+        }
+        return new ArrayList<>(valores.stream().map(Cadastros::mapa).toList());
     }
 
     Map<String, Object> registro(long id) {
@@ -101,7 +100,11 @@ public class ImportacaoController {
                 if (!Boolean.TRUE.equals(prev.get("ativo"))) {
                     issues.add("Equipamento inativo: " + key);
                 
-                }var pd = mapa(prev.get("dados"));
+                }
+                if (!Objects.equals(prev.get("nome"), e.get("nome"))) {
+                    dif.add(diff(key + ":nome", prev.get("nome"), e.get("nome")));
+                }
+                var pd = mapa(prev.get("dados"));
                 for (var f : d.entrySet()) {
                     if (f.getValue() != null && !String.valueOf(f.getValue()).isBlank() && !Objects.equals(pd.get(f.getKey()), f.getValue())) {
                         dif.add(diff(key + ":" + f.getKey(), pd.get(f.getKey()), f.getValue()));
@@ -150,8 +153,16 @@ public class ImportacaoController {
     }
 
     @GetMapping
-    public List<Map<String, Object>> historico() {
-        return s.db.queryForList("SELECT id,status,criado_em,expira_em FROM importacoes WHERE empresa_id=? ORDER BY id DESC LIMIT 100", s.empresa());
+    public List<Map<String, Object>> historico(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int size) {
+        int limite = Math.max(1, Math.min(100, size));
+        long offset = (long) Math.max(0, page) * limite;
+        return s.db.queryForList(
+                "SELECT id,status,criado_em,expira_em FROM importacoes WHERE empresa_id=? ORDER BY id DESC LIMIT ? OFFSET ?",
+                s.empresa(),
+                limite,
+                offset);
     }
 
     @GetMapping("/{id}")
@@ -189,6 +200,7 @@ public class ImportacaoController {
         c.put("equipamentos", lista(b.get("equipamentos")));
         c.put("pendencias", List.of());
         itens.set(index, comparar(c));
+        p.put("itens", itens);
         s.db.update("UPDATE importacoes SET previa_cifrada=? WHERE id=?", s.cofre.cifrar(Json.escrever(p)), id);
         return p;
     }
@@ -209,6 +221,9 @@ public class ImportacaoController {
     @PostMapping("/{id}/confirmar")
     @Transactional
     public Map<String, Object> confirmar(@PathVariable long id, @RequestBody Map<String, Object> b) {
+        if (b == null) {
+            throw erro(HttpStatus.BAD_REQUEST, "Corpo inválido");
+        }
         s.lock();
         var r = registro(id);
         if ("CONFIRMADA".equals(r.get("status"))) {
@@ -261,7 +276,8 @@ public class ImportacaoController {
                     }} else {
                     var eq = s.abrir(old.get(0));
                     var d = mapa(eq.get("dados"));
-                    boolean changed = false;
+                    boolean changed = keys.contains(key + ":nome");
+                    String nome = changed ? (String) e.get("nome") : (String) eq.get("nome");
                     for (var f : data.entrySet()) {
                         if (keys.contains(key + ":" + f.getKey())) {
                             d.put(f.getKey(), f.getValue());
@@ -270,13 +286,18 @@ public class ImportacaoController {
                     
                     }if (changed) {
                         validar(tipo, d);
-                        s.db.update("UPDATE equipamentos SET dados_cifrados=?,versao=versao+1 WHERE id=?", s.cofre.cifrar(Json.escrever(d)), eq.get("id"));
+                        s.db.update(
+                                "UPDATE equipamentos SET nome=?,dados_cifrados=?,versao=versao+1 WHERE id=?",
+                                nome,
+                                s.cofre.cifrar(Json.escrever(d)),
+                                eq.get("id"));
                     }
                 }
             }
             s.mudou("IMPORTAR_CLIENTE", cid);
         }
         s.db.update("UPDATE importacoes SET status='CONFIRMADA',previa_cifrada=? WHERE id=?", s.cofre.cifrar("{\"itens\":[]}"), id);
+        s.audit("CONFIRMAR_IMPORTACAO", id);
         return Map.of("id", id, "status", "CONFIRMADA");
     }
 }

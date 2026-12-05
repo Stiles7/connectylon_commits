@@ -1,7 +1,9 @@
 package com.connectylon.demo.service;
 
 import java.util.Map;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -10,6 +12,27 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
 class CadastrosTest {
+
+    @Test
+    void deveRejeitarObjetosComEstruturaInvalidaSemCastInseguro() {
+        ResponseStatusException listaInvalida =
+                assertThrows(ResponseStatusException.class, () -> Cadastros.mapa(List.of("nao-e-objeto")));
+        assertEquals(400, listaInvalida.getStatusCode().value());
+
+        ResponseStatusException chaveInvalida =
+                assertThrows(ResponseStatusException.class, () -> Cadastros.mapa(Map.of(1, "valor")));
+        assertEquals(400, chaveInvalida.getStatusCode().value());
+    }
+
+    @Test
+    void deveResponderComErroDeValidacaoParaCorpoAusente() {
+        ResponseStatusException textoAusente =
+                assertThrows(ResponseStatusException.class, () -> Cadastros.texto(null, "nome", 150));
+        ResponseStatusException numeroAusente =
+                assertThrows(ResponseStatusException.class, () -> Cadastros.numero(null, "versao"));
+        assertEquals(400, textoAusente.getStatusCode().value());
+        assertEquals(400, numeroAusente.getStatusCode().value());
+    }
 
     // Validação de endereços IPv4
 

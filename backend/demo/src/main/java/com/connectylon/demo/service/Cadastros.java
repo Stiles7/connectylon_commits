@@ -33,6 +33,9 @@ public class Cadastros {
     }
 
     public static String texto(Map<String, ?> b, String k, int max) {
+        if (b == null) {
+            throw erro(HttpStatus.BAD_REQUEST, "Corpo inválido");
+        }
         Object v = b.get(k);
         if (!(v instanceof String s) || s.isBlank() || s.length() > max) {
             throw erro(HttpStatus.BAD_REQUEST, "Campo inválido: " + k);
@@ -41,6 +44,9 @@ public class Cadastros {
     }
 
     public static long numero(Map<String, ?> b, String k) {
+        if (b == null) {
+            throw erro(HttpStatus.BAD_REQUEST, "Corpo inválido");
+        }
         Object v = b.get(k);
         if (!(v instanceof Number n) || n.doubleValue() != n.longValue()) {
             throw erro(HttpStatus.BAD_REQUEST, "Campo inválido: " + k);
@@ -77,6 +83,23 @@ public class Cadastros {
     public long revisao() {
         return db.queryForObject("SELECT COALESCE((SELECT revisao FROM revisoes_empresa WHERE empresa_id=?),0)", Long.class, empresa());
     }
+
+    public String atualizadoEmDados() {
+        return db.queryForObject(
+                """
+                SELECT to_char(
+                    max(ocorrido_em) AT TIME ZONE 'UTC',
+                    'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+                FROM auditoria
+                WHERE empresa_id=? AND acao IN (
+                    'CRIAR_CLIENTE','EDITAR_CLIENTE','DESATIVAR_CLIENTE','RESTAURAR_CLIENTE',
+                    'CRIAR_EQUIPAMENTO','EDITAR_EQUIPAMENTO','DESATIVAR_EQUIPAMENTO',
+                    'RESTAURAR_EQUIPAMENTO','IMPORTAR_CLIENTE')
+                """,
+                String.class,
+                empresa());
+    }
+
     // Serializa todas as alterações de cadastro da empresa, inclusive confirmação de importação.
 
     public void lock() {
@@ -151,11 +174,17 @@ public class Cadastros {
         }
     }
 
-    @SuppressWarnings("unchecked")
     public static Map<String, Object> mapa(Object o) {
-        if (!(o instanceof Map<?, ?>)) {
+        if (!(o instanceof Map<?, ?> valores)) {
             throw erro(HttpStatus.BAD_REQUEST, "Objeto esperado");
-        
-        }return new LinkedHashMap<>((Map<String, Object>) o);
+        }
+        Map<String, Object> resultado = new LinkedHashMap<>();
+        for (var entrada : valores.entrySet()) {
+            if (!(entrada.getKey() instanceof String chave)) {
+                throw erro(HttpStatus.BAD_REQUEST, "Chave inválida");
+            }
+            resultado.put(chave, entrada.getValue());
+        }
+        return resultado;
     }
 }

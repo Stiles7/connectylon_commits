@@ -35,7 +35,10 @@ public class SyncController {
 
     @GetMapping("/sync/status")
     public Map<String, Object> status() {
-        return Map.of("revisao", s.revisao());
+        Map<String, Object> resposta = new java.util.LinkedHashMap<>();
+        resposta.put("revisao", s.revisao());
+        resposta.put("atualizadoEm", s.atualizadoEmDados());
+        return resposta;
     }
 
     @GetMapping("/sync/snapshot")
@@ -52,7 +55,12 @@ public class SyncController {
         }var c = s.db.queryForList("SELECT id,codigo,nome,versao FROM clientes WHERE empresa_id=? AND ativo ORDER BY id", s.empresa());
         var e = s.db.queryForList("SELECT e.* FROM equipamentos e JOIN clientes c ON c.id=e.cliente_id WHERE c.empresa_id=? AND c.ativo AND e.ativo ORDER BY e.id", s.empresa()).stream().map(s::abrir).toList();
         s.audit("SYNC_SNAPSHOT", null);
-        return Map.of("revisao", s.revisao(), "clientes", c, "equipamentos", e);
+        Map<String, Object> resposta = new java.util.LinkedHashMap<>();
+        resposta.put("revisao", s.revisao());
+        resposta.put("atualizadoEm", s.atualizadoEmDados());
+        resposta.put("clientes", c);
+        resposta.put("equipamentos", e);
+        return resposta;
     }
 
     @PostMapping("/sync/confirmar")
@@ -66,8 +74,9 @@ public class SyncController {
         int n = s.db.update("INSERT INTO dispositivos(usuario_id,identificador,ultima_revisao) VALUES (?,?,?) ON CONFLICT(usuario_id,identificador) DO UPDATE SET ultima_revisao=GREATEST(dispositivos.ultima_revisao,excluded.ultima_revisao),ultimo_acesso=now() WHERE dispositivos.ativo", atual().id(), d, r);
         if (n == 0) {
             throw erro(HttpStatus.FORBIDDEN, "Dispositivo bloqueado");
-    
-        }}
+        }
+        s.audit("SYNC_CONFIRMAR", null);
+    }
 
     @GetMapping("/dispositivos")
     public List<Map<String, Object>> dispositivos() {
@@ -77,6 +86,9 @@ public class SyncController {
     @PatchMapping("/dispositivos/{id}")
     @Transactional
     public void dispositivo(@PathVariable long id, @RequestBody Map<String, Object> b) {
+        if (b == null) {
+            throw erro(HttpStatus.BAD_REQUEST, "Corpo inválido");
+        }
         if (!(b.get("ativo") instanceof Boolean ativo)) {
             throw erro(HttpStatus.BAD_REQUEST, "ativo obrigatório");
         

@@ -1,8 +1,10 @@
 package com.connectylon.demo.controller;
 
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.http.HttpStatus;
@@ -28,6 +30,10 @@ import static com.connectylon.demo.service.Cadastros.texto;
 import static com.connectylon.demo.service.Cadastros.validar;
 import com.connectylon.demo.service.Json;
 import com.connectylon.demo.service.AuthAuditService;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import jakarta.validation.Validator;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -36,11 +42,17 @@ public class CadastroController {
     private final Cadastros s;
     private final BCryptPasswordEncoder encoder;
     private final AuthAuditService authAudit;
+    private final Validator validator;
 
-    public CadastroController(Cadastros s, BCryptPasswordEncoder encoder, AuthAuditService authAudit) {
+    public CadastroController(
+            Cadastros s,
+            BCryptPasswordEncoder encoder,
+            AuthAuditService authAudit,
+            Validator validator) {
         this.s = s;
         this.encoder = encoder;
         this.authAudit = authAudit;
+        this.validator = validator;
     }
 
     boolean gerente() {
@@ -161,8 +173,21 @@ public class CadastroController {
     }
 
     @GetMapping("/usuarios")
-    public List<Map<String, Object>> usuarios() {
-        return s.db.queryForList("SELECT id,nome,email,perfil,ativo FROM usuarios WHERE empresa_id=? ORDER BY nome", s.empresa());
+    public List<Map<String, Object>> usuarios(
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        if (page == null && size == null) {
+            return s.db.queryForList(
+                    "SELECT id,nome,email,perfil,ativo FROM usuarios WHERE empresa_id=? ORDER BY nome,id",
+                    s.empresa());
+        }
+        int limite = Math.max(1, Math.min(100, size == null ? 50 : size));
+        long offset = (long) Math.max(0, page == null ? 0 : page) * limite;
+        return s.db.queryForList(
+                "SELECT id,nome,email,perfil,ativo FROM usuarios WHERE empresa_id=? ORDER BY nome,id LIMIT ? OFFSET ?",
+                s.empresa(),
+                limite,
+                offset);
     }
 
     private String perfil(Map<String, Object> b) {
@@ -181,11 +206,39 @@ public class CadastroController {
         }return encoder.encode(p);
     }
 
+    private String email(Map<String, Object> b) {
+        String valor = texto(b, "email", 254).toLowerCase(Locale.ROOT);
+        if (!validator.validate(new EmailRequest(valor)).isEmpty()) {
+            throw erro(HttpStatus.BAD_REQUEST, "Email inválido");
+        }
+        return valor;
+    }
+
+    private boolean ativo(Map<String, Object> b, boolean atual) {
+        if (!b.containsKey("ativo")) {
+            return atual;
+        }
+        if (!(b.get("ativo") instanceof Boolean valor)) {
+            throw erro(HttpStatus.BAD_REQUEST, "Campo inválido: ativo");
+        }
+        return valor;
+    }
+
+    private record EmailRequest(@NotBlank @Email @Size(max = 254) String valor) {
+    }
+
     @PostMapping("/usuarios")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public Map<String, Object> criarUsuario(@RequestBody Map<String, Object> b) {
-        long id = s.db.queryForObject("INSERT INTO usuarios(empresa_id,nome,email,perfil,senha_hash) VALUES (?,?,?,?,?) RETURNING id", Long.class, s.empresa(), texto(b, "nome", 150), texto(b, "email", 254).toLowerCase(Locale.ROOT), perfil(b), senha(b));
+        long id = s.db.queryForObject(
+                "INSERT INTO usuarios(empresa_id,nome,email,perfil,senha_hash) VALUES (?,?,?,?,?) RETURNING id",
+                Long.class,
+                s.empresa(),
+                texto(b, "nome", 150),
+                email(b),
+                perfil(b),
+                senha(b));
         s.audit("CRIAR_USUARIO", id);
         return Map.of("id", id);
     }
@@ -193,16 +246,37 @@ public class CadastroController {
     @PatchMapping("/usuarios/{id}")
     @Transactional
     public void editarUsuario(@PathVariable long id, @RequestBody Map<String, Object> b) {
+        if (b == null) {
+            throw erro(HttpStatus.BAD_REQUEST, "Corpo inválido");
+        }
         if (id == atual().id()) {
             throw erro(HttpStatus.CONFLICT, "Não altere seu próprio perfil por esta rota");
         
-        }var u = s.um("SELECT nome,perfil,ativo FROM usuarios WHERE id=? AND empresa_id=?", id, s.empresa());
-        s.db.update("UPDATE usuarios SET nome=?,perfil=?,ativo=? WHERE id=? AND empresa_id=?", b.containsKey("nome") ? texto(b, "nome", 150) : u.get("nome"), b.containsKey("perfil") ? perfil(b) : u.get("perfil"), b.getOrDefault("ativo", u.get("ativo")), id, s.empresa());
-        int sessoesRevogadas = s.db.update("DELETE FROM sessoes WHERE usuario_id=?", id);
-        if (sessoesRevogadas > 0) {
-            authAudit.registrar("SESSOES_REVOGADAS", s.empresa(), id);
+        }
+        var u = s.um("SELECT nome,perfil,ativo FROM usuarios WHERE id=? AND empresa_id=?", id, s.empresa());
+        String novoNome = b.containsKey("nome") ? texto(b, "nome", 150) : (String) u.get("nome");
+        String novoPerfil = b.containsKey("perfil") ? perfil(b) : (String) u.get("perfil");
+        boolean novoEstado = ativo(b, Boolean.TRUE.equals(u.get("ativo")));
+        boolean alteracaoDeSeguranca = !Objects.equals(novoPerfil, u.get("perfil"))
+                || novoEstado != Boolean.TRUE.equals(u.get("ativo"));
+        s.db.update(
+                "UPDATE usuarios SET nome=?,perfil=?,ativo=? WHERE id=? AND empresa_id=?",
+                novoNome,
+                novoPerfil,
+                novoEstado,
+                id,
+                s.empresa());
+        if (alteracaoDeSeguranca) {
+            revogarSessoes(id);
         }
         s.audit("EDITAR_USUARIO", id);
+    }
+
+    private void revogarSessoes(long usuarioId) {
+        int sessoesRevogadas = s.db.update("DELETE FROM sessoes WHERE usuario_id=?", usuarioId);
+        if (sessoesRevogadas > 0) {
+            authAudit.registrar("SESSOES_REVOGADAS", s.empresa(), usuarioId);
+        }
     }
 
     @PostMapping("/usuarios/{id}/reset-senha")
@@ -210,10 +284,7 @@ public class CadastroController {
     public void reset(@PathVariable long id, @RequestBody Map<String, Object> b) {
         s.um("SELECT id FROM usuarios WHERE id=? AND empresa_id=?", id, s.empresa());
         s.db.update("UPDATE usuarios SET senha_hash=? WHERE id=? AND empresa_id=?", senha(b), id, s.empresa());
-        int sessoesRevogadas = s.db.update("DELETE FROM sessoes WHERE usuario_id=?", id);
-        if (sessoesRevogadas > 0) {
-            authAudit.registrar("SESSOES_REVOGADAS", s.empresa(), id);
-        }
+        revogarSessoes(id);
         s.audit("RESET_SENHA", id);
     }
 
@@ -224,6 +295,44 @@ public class CadastroController {
 
     @GetMapping("/dashboard")
     public Map<String, Object> dashboard() {
-        return Map.of("clientes", s.db.queryForObject("SELECT count(*) FROM clientes WHERE empresa_id=? AND ativo", Long.class, s.empresa()), "equipamentos", s.db.queryForObject("SELECT count(*) FROM equipamentos e JOIN clientes c ON c.id=e.cliente_id WHERE c.empresa_id=? AND c.ativo AND e.ativo", Long.class, s.empresa()), "usuarios", s.db.queryForObject("SELECT count(*) FROM usuarios WHERE empresa_id=? AND ativo", Long.class, s.empresa()));
+        long empresaId = s.empresa();
+        Map<String, Long> porTipo = new LinkedHashMap<>();
+        porTipo.put("DVR_NVR", 0L);
+        porTipo.put("CENTRAL_ALARME", 0L);
+        s.db.queryForList(
+                """
+                SELECT e.tipo,count(*) AS total
+                FROM equipamentos e
+                JOIN clientes c ON c.id=e.cliente_id
+                WHERE c.empresa_id=? AND c.ativo AND e.ativo
+                GROUP BY e.tipo
+                """,
+                empresaId).forEach(linha -> porTipo.put(
+                        (String) linha.get("tipo"),
+                        ((Number) linha.get("total")).longValue()));
+
+        Map<String, Object> resposta = new LinkedHashMap<>();
+        resposta.put(
+                "clientes",
+                s.db.queryForObject(
+                        "SELECT count(*) FROM clientes WHERE empresa_id=? AND ativo",
+                        Long.class,
+                        empresaId));
+        resposta.put(
+                "equipamentos",
+                s.db.queryForObject(
+                        "SELECT count(*) FROM equipamentos e JOIN clientes c ON c.id=e.cliente_id WHERE c.empresa_id=? AND c.ativo AND e.ativo",
+                        Long.class,
+                        empresaId));
+        resposta.put(
+                "usuarios",
+                s.db.queryForObject(
+                        "SELECT count(*) FROM usuarios WHERE empresa_id=? AND ativo",
+                        Long.class,
+                        empresaId));
+        resposta.put("equipamentosPorTipo", porTipo);
+        resposta.put("revisao", s.revisao());
+        resposta.put("atualizadoEm", s.atualizadoEmDados());
+        return resposta;
     }
 }
