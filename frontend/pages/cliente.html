@@ -5,7 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<meta name="theme-color" content="#3D86FF">
 	<title>Clientes | Connect Ylon</title>
-	<link rel="manifest" href="../manifest.webmanifest">
+	<link rel="manifest" href="../../manifest.webmanifest">
 	<link rel="icon" type="image/svg+xml" href="../assets/img/connect-ylon-icon.svg">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,11 +17,17 @@
 	<link rel="stylesheet" href="../assets/css/audit.css">
 	<link rel="stylesheet" href="../assets/css/users.css">
 	<link rel="stylesheet" href="../assets/css/login.css">
+	<link rel="stylesheet" href="../assets/css/referencia-visual.css">
+	<script src="../assets/api-config.js" defer></script>
+	<script src="../assets/api.js" defer></script>
+	<script src="../assets/auth.js" defer></script>
+	<script src="../assets/ui.js" defer></script>
+	<script src="../assets/equipment-data.js" defer></script>
 	<script src="../assets/pwa.js" defer></script>
 	<script src="../assets/sidebar.js" defer></script>
 	<script src="../assets/dialog-scroll-lock.js" defer></script>
 	<script src="../assets/row-selection.js" defer></script>
-	<script src="../assets/client-data.js" defer></script>
+	<script src="../assets/infinite-scroll.js" defer></script>
 	<script src="../assets/clients-page.js" defer></script>
 </head>
 <body>
@@ -32,30 +38,29 @@
 				<h1>Clientes</h1>
 				<p>Consulte clientes, monitore cadastros e identifique informações pendentes.</p>
 			</div>
-			<p class="profile">Connect Ylon · Gerência</p>
+			<p class="profile" id="clients-profile"></p>
 		</header>
 
-		<!-- Indicadores de clientes. -->
 		<section class="all-cards client-summary" aria-label="Resumo de clientes">
 			<article class="card">
 				<p>Total de clientes</p>
-				<h2 id="summary-total">1.248</h2>
+				<h2 id="summary-total">—</h2>
 			</article>
 			<article class="card">
-				<p>Equipamentos cadastrados</p>
-				<h2 id="summary-equipment">3.870</h2>
+				<p>Com dados</p>
+				<h2 id="summary-complete">—</h2>
 			</article>
 			<article class="card">
-				<p>Cadastros completos</p>
-				<h2 id="summary-complete">1.241</h2>
+				<p>Sem dados</p>
+				<h2 class="error-total" id="summary-errors">—</h2>
 			</article>
 			<article class="card">
-				<p>Com erro de dados</p>
-				<h2 class="error-total" id="summary-errors">7</h2>
+				<p>Clientes inativos</p>
+				<h2 id="summary-inactive">—</h2>
 			</article>
 		</section>
 
-		<!-- Busca, filtros e tabela de clientes. -->
+		<p class="client-page-message" id="summary-metadata" role="status"></p>
 		<section class="clients-panel" aria-label="Lista de clientes">
 			<div class="client-controls">
 				<label class="search-field client-search-field" for="clients-search">
@@ -65,11 +70,16 @@
 					<input id="clients-search" type="search" placeholder="Buscar por nome ou código" autocomplete="off">
 				</label>
 				<div class="client-filters" role="group" aria-label="Filtrar clientes">
-					<button class="filter-chip active" type="button" data-filter="all">Todos (1.248)</button>
-					<button class="filter-chip" type="button" data-filter="complete">Completos (1.241)</button>
-					<button class="filter-chip error-filter" type="button" data-filter="errors">Com erro de dados (7)</button>
-					<span class="client-count" id="client-count" aria-live="polite"></span>
+					<button class="filter-chip active" type="button" aria-pressed="true" data-client-filter="all">Todos</button>
+					<button class="filter-chip" title="Possui registro textual; não valida campos" type="button" aria-pressed="false" data-client-filter="complete">Com dados</button>
+					<button class="filter-chip error-filter" type="button" aria-pressed="false" data-client-filter="errors">Sem dados</button>
+				
+				<button class="filter-chip" type="button" aria-pressed="false" data-client-filter="active">Ativos</button>
+				<button class="filter-chip" type="button" aria-pressed="false" data-client-filter="inactive">Inativos</button>
+				<button class="button button-primary" id="new-client" type="button" hidden>Novo cliente</button>
+				<span class="client-count" id="client-count" aria-live="polite"></span>
 				</div>
+			
 			</div>
 
 			<div class="table-wrap">
@@ -78,9 +88,9 @@
 						<tr>
 							<th scope="col">Código</th>
 							<th scope="col">Nome</th>
-							<th scope="col">Equipamentos</th>
+							<th scope="col">Registro</th>
 							<th scope="col">Situação dos dados</th>
-							<th scope="col">Atualizado em</th>
+							<th scope="col">Versão</th>
 							<th scope="col">Ações</th>
 						</tr>
 					</thead>
@@ -89,24 +99,86 @@
 				<p class="empty-state" id="clients-empty" hidden>Nenhum cliente encontrado.</p>
 			</div>
 		</section>
+		<p class="client-page-message" id="clients-message" role="status" aria-live="polite"></p>
 
-		<!-- Detalhes de equipamentos do cliente selecionado. -->
 		<dialog class="client-dialog" id="client-dialog" aria-labelledby="dialog-client-name">
 			<header class="dialog-heading">
 				<div>
 					<p id="dialog-client-code"></p>
 					<h2 id="dialog-client-name"></h2>
+					<label class="client-name-editor" id="client-name-editor" hidden>
+						<span>Nome do cliente</span>
+						<input id="client-name-input" maxlength="150" autocomplete="organization">
+					</label>
 				</div>
 				<button class="dialog-close" type="button" aria-label="Fechar detalhes">×</button>
 			</header>
+			<p class="client-record-status" id="client-record-status"></p>
 			<p class="client-edit-error" id="client-edit-error" role="alert" hidden></p>
 			<p class="client-edit-success" id="client-edit-success" role="status" hidden></p>
 			<div class="equipment-list" id="equipment-list"></div>
 			<footer class="client-dialog-actions">
+				<button class="button button-secondary" id="client-status-toggle" type="button" hidden></button>
+				<button class="button button-secondary" id="add-equipment" type="button" hidden>Adicionar equipamento</button>
 				<button class="button button-secondary" id="cancel-client-edit" type="button" hidden>Cancelar edição</button>
 				<button class="button button-primary" id="save-client-edit" type="button" hidden>Salvar alterações</button>
 				<button class="button button-edit" id="edit-client" type="button">Editar dados</button>
 			</footer>
+		</dialog>
+
+		<dialog class="client-dialog client-form-dialog" id="new-client-dialog" aria-labelledby="new-client-title">
+			<form id="new-client-form">
+				<header class="dialog-heading">
+					<h2 id="new-client-title">Novo cliente</h2>
+					<button class="dialog-close" id="close-new-client" type="button" aria-label="Fechar cadastro">×</button>
+				</header>
+				<p class="client-edit-error" id="new-client-error" role="alert" hidden></p>
+				<label class="client-form-field">
+					<span>Código</span>
+					<input id="new-client-code" maxlength="50" required>
+				</label>
+				<label class="client-form-field">
+					<span>Nome</span>
+					<input id="new-client-name" maxlength="150" required>
+				</label>
+				<label>Dados técnicos (TXT)
+					<textarea id="new-client-text" rows="8" spellcheck="false" required style="width:100%;font-family:monospace"></textarea>
+				</label>
+				<footer class="client-dialog-actions">
+					<button class="button button-secondary" id="cancel-new-client" type="button">Cancelar</button>
+					<button class="button button-primary" type="submit">Cadastrar cliente</button>
+				</footer>
+			</form>
+		</dialog>
+
+		<dialog class="client-dialog equipment-editor-dialog" id="equipment-editor-dialog" aria-labelledby="equipment-editor-title">
+			<form id="equipment-form">
+				<header class="dialog-heading">
+					<div>
+						<p id="equipment-editor-subtitle"></p>
+						<h2 id="equipment-editor-title">Equipamento</h2>
+					</div>
+					<button class="dialog-close" id="close-equipment-editor" type="button" aria-label="Fechar equipamento">×</button>
+				</header>
+				<p class="client-edit-error" id="equipment-editor-error" role="alert" hidden></p>
+				<label class="client-form-field" id="equipment-type-field">
+					<span>Tipo</span>
+					<select id="equipment-type">
+						<option value="DVR_NVR">DVR/NVR</option>
+						<option value="CENTRAL_ALARME">Central de alarme</option>
+					</select>
+				</label>
+				<label class="client-form-field">
+					<span>Nome</span>
+					<input id="equipment-name" maxlength="150" required>
+				</label>
+				<p class="equipment-sequence" id="equipment-sequence"></p>
+				<div class="equipment-editor-fields" id="equipment-editor-fields"></div>
+				<footer class="client-dialog-actions">
+					<button class="button button-secondary" id="cancel-equipment-editor" type="button">Cancelar</button>
+					<button class="button button-primary" id="save-equipment" type="submit">Salvar equipamento</button>
+				</footer>
+			</form>
 		</dialog>
 	</main>
 </body>

@@ -52,7 +52,11 @@ public class SyncController {
         if (n == 0) {
             throw erro(HttpStatus.FORBIDDEN, "Dispositivo bloqueado");
         
-        }var c = s.db.queryForList("SELECT id,codigo,nome,versao FROM clientes WHERE empresa_id=? AND ativo ORDER BY id", s.empresa());
+        }var c = s.db.queryForList("SELECT id,codigo,nome,versao,dados_tecnicos_cifrados FROM clientes WHERE empresa_id=? AND ativo ORDER BY id", s.empresa());
+        for (var row : c) {
+            String cipher = (String) row.remove("dados_tecnicos_cifrados");
+            row.put("dadosTecnicos", cipher == null ? null : s.cofre.abrir(cipher));
+        }
         var e = s.db.queryForList("SELECT e.* FROM equipamentos e JOIN clientes c ON c.id=e.cliente_id WHERE c.empresa_id=? AND c.ativo AND e.ativo ORDER BY e.id", s.empresa()).stream().map(s::abrir).toList();
         s.audit("SYNC_SNAPSHOT", null);
         Map<String, Object> resposta = new java.util.LinkedHashMap<>();

@@ -87,6 +87,7 @@ public final class DadosSegurancaFicticios {
             db.update(
                     "DELETE FROM equipamentos WHERE cliente_id IN (SELECT id FROM clientes WHERE empresa_id=?)",
                     empresaId);
+            db.update("DELETE FROM historico_textual_clientes WHERE cliente_id IN (SELECT id FROM clientes WHERE empresa_id=?)", empresaId);
             db.update("DELETE FROM clientes WHERE empresa_id=?", empresaId);
             db.update("DELETE FROM usuarios WHERE empresa_id=?", empresaId);
             db.update("DELETE FROM empresas WHERE id=?", empresaId);

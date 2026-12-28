@@ -45,6 +45,10 @@ html.dialog-open {
 	font-size: 10px;
 }
 
+.users-pagination .button {
+	min-height: 30px;
+}
+
 .users-table {
 	table-layout: fixed;
 	font-size: 12px;
@@ -107,6 +111,35 @@ html.dialog-open {
 
 .user-last-access {
 	color: #8290a6;
+}
+
+.devices-panel > summary {
+	cursor: pointer;
+	list-style: none;
+}
+
+.devices-panel > summary::-webkit-details-marker {
+	display: none;
+}
+
+.devices-panel > summary::after {
+	content: "+";
+	color: var(--accent);
+	font-weight: 700;
+}
+
+.devices-panel[open] > summary::after {
+	content: "−";
+}
+
+.devices-panel .devices-actions {
+	display: flex;
+	justify-content: flex-end;
+	padding: 0 16px 8px;
+}
+
+.devices-panel .devices-actions .button {
+	min-height: 30px;
 }
 
 .user-status {
@@ -285,6 +318,31 @@ html.dialog-open {
 	box-shadow: 0 0 0 2px rgb(40 100 237 / 10%);
 }
 
+.user-password-control {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+}
+
+.user-password-control input {
+	min-width: 0;
+}
+
+.user-password-toggle {
+	min-height: 37px;
+	padding: 0 11px;
+	font-size: 10px;
+	white-space: nowrap;
+}
+
+.user-password-help {
+	color: #71819a;
+	font-size: 10px;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
 .user-security-box {
 	margin-top: 10px;
 	padding: 14px;
@@ -302,27 +360,10 @@ html.dialog-open {
 }
 
 .user-security-box p {
-	margin: 8px 0 13px;
+	margin: 8px 0 0;
 	color: #71819a;
 	font-size: 10px;
 	line-height: 1.5;
-}
-
-.user-security-box .button {
-	width: 100%;
-	min-height: 31px;
-	font-size: 10px;
-}
-
-.user-reset-message {
-	margin: 10px 0 0;
-	color: #16813b;
-	font-size: 10px;
-	line-height: 1.5;
-}
-
-.user-reset-message[hidden] {
-	display: none;
 }
 
 .user-inactive-note,

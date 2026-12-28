@@ -5,7 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<meta name="theme-color" content="#3D86FF">
 	<title>Usuários do app | Connect Ylon</title>
-	<link rel="manifest" href="../manifest.webmanifest">
+	<link rel="manifest" href="../../manifest.webmanifest">
 	<link rel="icon" type="image/svg+xml" href="../assets/img/connect-ylon-icon.svg">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,10 +17,16 @@
 	<link rel="stylesheet" href="../assets/css/audit.css">
 	<link rel="stylesheet" href="../assets/css/users.css">
 	<link rel="stylesheet" href="../assets/css/login.css">
+	<link rel="stylesheet" href="../assets/css/referencia-visual.css">
+	<script src="../assets/api-config.js" defer></script>
+	<script src="../assets/api.js" defer></script>
+	<script src="../assets/auth.js" defer></script>
+	<script src="../assets/ui.js" defer></script>
 	<script src="../assets/pwa.js" defer></script>
 	<script src="../assets/sidebar.js" defer></script>
 	<script src="../assets/dialog-scroll-lock.js" defer></script>
 	<script src="../assets/row-selection.js" defer></script>
+	<script src="../assets/infinite-scroll.js" defer></script>
 	<script src="../assets/users-page.js" defer></script>
 </head>
 <body>
@@ -31,13 +37,13 @@
 				<h1>Usuários do app</h1>
 				<p>Gerencie os acessos da equipe ao aplicativo.</p>
 			</div>
-			<p class="profile">Connect Ylon · Gerência</p>
+			<p class="profile" id="users-profile"></p>
 		</header>
 
 		<section class="users-panel" aria-labelledby="users-title">
 			<header class="users-panel-heading">
 				<h2 id="users-title">Usuários cadastrados</h2>
-				<span id="users-total">7 usuários no total</span>
+				<span id="users-total"></span>
 			</header>
 			<div class="table-wrap">
 				<table class="users-table">
@@ -58,6 +64,35 @@
 		</section>
 		<button class="button button-primary users-new-button" id="new-user" type="button">Novo usuário</button>
 		<p class="users-toast" id="users-toast" role="status" aria-live="polite"></p>
+
+		<details class="users-panel devices-panel">
+			<summary class="users-panel-heading">
+				<h2 id="devices-title">Dispositivos sincronizados</h2>
+				<span id="devices-total"></span>
+			</summary>
+			<div class="devices-content">
+				<div class="devices-actions">
+					<button class="button button-secondary" id="devices-refresh" type="button">Atualizar</button>
+				</div>
+				<div class="table-wrap continuous-scroll" tabindex="0" role="region" aria-label="Dispositivos registrados">
+					<table class="users-table devices-table">
+						<thead>
+							<tr>
+								<th scope="col">Identificador</th>
+								<th scope="col">Usuário ID</th>
+								<th scope="col">Último acesso</th>
+								<th scope="col">Revisão</th>
+								<th scope="col">Status</th>
+								<th scope="col">Ações</th>
+							</tr>
+						</thead>
+						<tbody id="devices-body"></tbody>
+					</table>
+					<p class="users-empty" id="devices-empty" hidden>Nenhum dispositivo registrado.</p>
+				</div>
+			</div>
+		</details>
+		<p class="users-page-message" id="users-message" role="status" aria-live="polite"></p>
 	</main>
 
 	<dialog class="user-editor-dialog" id="user-editor-dialog" aria-labelledby="user-editor-title">
@@ -65,7 +100,7 @@
 			<header class="user-editor-heading">
 				<div>
 					<h2 id="user-editor-title">Editar usuário</h2>
-					<p>Atualize os dados e o acesso ao aplicativo.</p>
+					<p>Atualize os dados e o perfil de acesso.</p>
 				</div>
 				<button class="user-close-button" id="close-user-editor" type="button">Fechar</button>
 			</header>
@@ -79,32 +114,36 @@
 					<span>E-mail *</span>
 					<input id="user-email" name="email" type="email" autocomplete="email" required>
 				</label>
-				<label class="user-form-field">
-					<span>Nome de usuário *</span>
-					<input id="user-username" name="username" autocomplete="username" required>
-				</label>
-				<label class="user-form-field user-password-field" id="user-password-field">
-					<span>Senha *</span>
-					<input id="user-password" name="password" type="password" autocomplete="new-password" required>
-				</label>
+				<p class="user-required-note" id="user-email-note" hidden>O e-mail não pode ser alterado por esta API.</p>
+				<div class="user-role-status">
 				<label class="user-form-field">
 					<span>Perfil de acesso *</span>
 					<select id="user-role" name="role" required>
-						<option>Aux. Técnico</option>
-						<option>Supervisor</option>
-						<option>Técnico</option>
-						<option>Estoquista</option>
-						<option>CEO</option>
-						<option>Gerente</option>
+						<option value="TECNICO">Técnico</option>
+						<option value="GERENCIA">Gerência</option>
 					</select>
+				</label>
+					<label class="user-form-field">
+						<span>Status *</span>
+						<select id="user-active" name="active">
+							<option value="true">Ativo</option>
+							<option value="false">Inativo</option>
+						</select>
+					</label>
+				</div>
+				<label class="user-form-field user-password-field" id="user-password-field">
+					<span id="user-password-label">Senha *</span>
+					<span class="user-password-control">
+						<input id="user-password" name="password" type="password" autocomplete="new-password" minlength="12" required>
+						<button class="button button-secondary user-password-toggle" id="toggle-user-password" type="button" aria-pressed="false">Mostrar</button>
+					</span>
+					<small class="user-password-help" id="user-password-help">Mínimo de 12 caracteres.</small>
 				</label>
 				<section class="user-security-box" id="user-security-box">
 					<h3>Segurança do acesso</h3>
-					<p>Precisa recuperar o acesso? Envie uma solicitação de redefinição para o e-mail cadastrado.</p>
-					<button class="button button-secondary" id="reset-user-password" type="button">Enviar redefinição de senha</button>
-					<p class="user-reset-message" id="user-reset-message" role="status" hidden></p>
+					<p id="user-password-security-text">Uma nova senha é aplicada diretamente e revoga as sessões ativas.</p>
 				</section>
-				<p class="user-inactive-note">Um usuário inativo não poderá acessar o aplicativo.</p>
+				<p class="user-inactive-note">Desativar um usuário revoga suas sessões e bloqueia novo acesso.</p>
 				<p class="user-required-note">* Campos obrigatórios</p>
 			</div>
 			<footer class="user-editor-actions">
@@ -116,17 +155,17 @@
 
 	<dialog class="user-delete-dialog" id="user-delete-dialog" aria-labelledby="delete-user-title">
 		<header class="delete-user-heading">
-			<h2 id="delete-user-title">Excluir usuário?</h2>
-			<p>O acesso deste usuário ao aplicativo será removido. Esta ação não pode ser desfeita.</p>
+			<h2 id="delete-user-title">Desativar usuário?</h2>
+			<p>O acesso será bloqueado e as sessões ativas serão revogadas. O cadastro poderá ser reativado depois.</p>
 		</header>
 		<div class="delete-user-summary">
 			<strong id="delete-user-name"></strong>
 			<span id="delete-user-email"></span>
 		</div>
-		<p class="delete-user-note">Os cadastros de clientes não serão excluídos.</p>
+		<p class="delete-user-note" id="user-confirm-note">As sessões podem ser revogadas como parte desta operação.</p>
 		<footer class="delete-user-actions">
 			<button class="button button-secondary" id="cancel-user-delete" type="button">Cancelar</button>
-			<button class="button button-delete-confirm" id="confirm-user-delete" type="button">Excluir usuário</button>
+			<button class="button button-delete-confirm" id="confirm-user-delete" type="button">Desativar usuário</button>
 		</footer>
 	</dialog>
 </body>

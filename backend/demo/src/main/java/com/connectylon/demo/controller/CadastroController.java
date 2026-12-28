@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import static com.connectylon.demo.security.Seguranca.atual;
 import com.connectylon.demo.service.Cadastros;
+import com.connectylon.demo.service.RegistrosTextuais;
 import static com.connectylon.demo.service.Cadastros.erro;
 import static com.connectylon.demo.service.Cadastros.mapa;
 import static com.connectylon.demo.service.Cadastros.numero;
@@ -60,8 +61,46 @@ public class CadastroController {
     }
 
     @GetMapping("/clientes")
-    public List<Map<String, Object>> listar(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size) {
-        return s.db.queryForList("SELECT id,codigo,nome,ativo,versao FROM clientes WHERE empresa_id=? AND (ativo OR ?) AND (nome ILIKE ? OR codigo ILIKE ?) ORDER BY nome,id LIMIT ? OFFSET ?", s.empresa(), gerente(), "%" + q + "%", "%" + q + "%", Math.max(1, Math.min(100, size)), (long) Math.max(0, page) * Math.max(1, Math.min(100, size)));
+    public List<Map<String, Object>> listar(@RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "50") int size,
+            @RequestParam(defaultValue = "all") String filtro) {
+        // Somente predicados fixos; nenhum texto fornecido pelo usuário é concatenado ao SQL.
+        String condicao = switch (filtro) {
+            case "all" -> "";
+            case "complete" -> " AND ativo AND dados_tecnicos_cifrados IS NOT NULL";
+            case "errors" -> " AND ativo AND dados_tecnicos_cifrados IS NULL";
+            case "active" -> " AND ativo";
+            case "inactive" -> " AND NOT ativo";
+            default -> throw erro(HttpStatus.BAD_REQUEST, "Filtro inválido");
+        };
+        int limite = Math.max(1, Math.min(100, size));
+        // Unicode explicito evita depender da codificacao do arquivo-fonte.
+        // Normaliza os dois lados da pesquisa; o nome armazenado permanece intacto.
+        final String acentos = "\u00e1\u00e0\u00e2\u00e3\u00e4\u00e9\u00e8\u00ea\u00eb\u00ed\u00ec\u00ee\u00ef\u00f3\u00f2\u00f4\u00f5\u00f6\u00fa\u00f9\u00fb\u00fc\u00e7\u00f1\u00c1\u00c0\u00c2\u00c3\u00c4\u00c9\u00c8\u00ca\u00cb\u00cd\u00cc\u00ce\u00cf\u00d3\u00d2\u00d4\u00d5\u00d6\u00da\u00d9\u00db\u00dc\u00c7\u00d1";
+        final String semAcentos = "aaaaaeeeeiiiiooooouuuucnAAAAAEEEEIIIIOOOOOUUUUCN";
+        String busca = "%" + q.trim() + "%";
+
+        // Diagnostico temporario: confirma que esta versao do metodo foi chamada.
+        // Nao registra nomes pesquisados, credenciais ou dados de clientes.
+        System.out.println("[Connect Ylon] Pesquisa normalizada executada (V5.3)");
+
+        return s.db.queryForList(
+                "SELECT id,codigo,nome,ativo,versao,(dados_tecnicos_cifrados IS NOT NULL) AS textual "
+                + "FROM clientes WHERE empresa_id=? AND (ativo OR ?) "
+                + "AND (translate(nome, ?, ?) ILIKE translate(?, ?, ?) OR codigo ILIKE ?)"
+                + condicao + " ORDER BY nome,id LIMIT ? OFFSET ?",
+                s.empresa(), gerente(), acentos, semAcentos, busca, acentos, semAcentos, busca,
+                limite, (long) Math.max(0, page) * limite);
+    }
+
+    @GetMapping("/clientes/{id}/resumo")
+    public Map<String,Object> resumoCliente(@PathVariable long id) {
+        if (!gerente()) throw erro(HttpStatus.FORBIDDEN,"Acesso negado");
+        return s.um("""
+            SELECT c.id, (c.dados_tecnicos_cifrados IS NOT NULL) AS textual,
+                (SELECT count(*) FROM equipamentos e WHERE e.cliente_id=c.id AND e.ativo) AS equipamentos_ativos
+            FROM clientes c WHERE c.id=? AND c.empresa_id=?
+            """, id, s.empresa());
     }
 
     @GetMapping("/clientes/{id}")
@@ -72,6 +111,7 @@ public class CadastroController {
             throw erro(HttpStatus.NOT_FOUND, "Cliente não encontrado");
         
         }c.put("equipamentos", s.equipamentos(id, !gerente()));
+        c.put("dadosTecnicos", RegistrosTextuais.ler(s,id));
         s.audit("CONSULTA_CLIENTE", id);
         return c;
     }
@@ -82,6 +122,7 @@ public class CadastroController {
     public Map<String, Object> criar(@RequestBody Map<String, Object> b) {
         s.lock();
         long id = s.criarCliente(texto(b, "codigo", 50), texto(b, "nome", 150));
+        if (b.containsKey("dadosTecnicos")) RegistrosTextuais.salvar(s,id,texto(b,"nome",150),texto(b,"codigo",50),b.get("dadosTecnicos"));
         s.mudou("CRIAR_CLIENTE", id);
         return s.cliente(id);
     }
@@ -94,9 +135,31 @@ public class CadastroController {
         if (numero(b, "versao") != ((Number) c.get("versao")).longValue()) {
             throw erro(HttpStatus.CONFLICT, "Versão divergente");
         
-        }s.db.update("UPDATE clientes SET codigo=?,nome=?,versao=versao+1 WHERE id=?", b.containsKey("codigo") ? texto(b, "codigo", 50) : c.get("codigo"), b.containsKey("nome") ? texto(b, "nome", 150) : c.get("nome"), id);
+        }
+        String codigo = b.containsKey("codigo") ? texto(b,"codigo",50) : (String)c.get("codigo");
+        String nome = b.containsKey("nome") ? texto(b,"nome",150) : (String)c.get("nome");
+        if (b.containsKey("dadosTecnicos")) {
+            if (!Boolean.TRUE.equals(c.get("ativo"))) throw erro(HttpStatus.CONFLICT,"Cliente inativo");
+            RegistrosTextuais.salvar(s,id,nome,codigo,b.get("dadosTecnicos"));
+        } else {
+            RegistrosTextuais.guardarAnterior(s,id);
+            s.db.update("UPDATE clientes SET codigo=?,nome=?,versao=versao+1 WHERE id=? AND empresa_id=?",codigo,nome,id,s.empresa());
+        }
         s.mudou("EDITAR_CLIENTE", id);
         return s.cliente(id);
+    }
+
+    @GetMapping("/clientes/{id}/historico-textual")
+    public List<Map<String,Object>> historicoTextual(@PathVariable long id) {
+        if (!gerente()) throw erro(HttpStatus.FORBIDDEN,"Acesso negado");
+        return RegistrosTextuais.historico(s,id);
+    }
+
+    @GetMapping("/clientes/{id}/historico-textual/{historico}")
+    @Transactional
+    public Map<String,Object> versaoTextual(@PathVariable long id,@PathVariable long historico) {
+        if (!gerente()) throw erro(HttpStatus.FORBIDDEN,"Acesso negado");
+        return RegistrosTextuais.versao(s,id,historico);
     }
 
     private void ativoCliente(long id, boolean ativo) {
@@ -248,10 +311,21 @@ public class CadastroController {
     public void editarUsuario(@PathVariable long id, @RequestBody Map<String, Object> b) {
         if (b == null) {
             throw erro(HttpStatus.BAD_REQUEST, "Corpo inválido");
+
         }
         if (id == atual().id()) {
             throw erro(HttpStatus.CONFLICT, "Não altere seu próprio perfil por esta rota");
-        
+
+        }
+        String hashNovaSenha = null;
+        if (b.containsKey("senha")) {
+            Object senhaSolicitada = b.get("senha");
+            if (!(senhaSolicitada instanceof String valor)) {
+                throw erro(HttpStatus.BAD_REQUEST, "Campo inválido: senha");
+            }
+            if (!valor.isBlank()) {
+                hashNovaSenha = senha(Map.of("senha", valor));
+            }
         }
         var u = s.um("SELECT nome,perfil,ativo FROM usuarios WHERE id=? AND empresa_id=?", id, s.empresa());
         String novoNome = b.containsKey("nome") ? texto(b, "nome", 150) : (String) u.get("nome");
@@ -266,10 +340,18 @@ public class CadastroController {
                 novoEstado,
                 id,
                 s.empresa());
-        if (alteracaoDeSeguranca) {
+        boolean alteracaoDeSenha = hashNovaSenha != null;
+        if (alteracaoDeSenha) {
+            s.db.update(
+                    "UPDATE usuarios SET senha_hash=? WHERE id=? AND empresa_id=?",
+                    hashNovaSenha,
+                    id,
+                    s.empresa());
+        }
+        if (alteracaoDeSeguranca || alteracaoDeSenha) {
             revogarSessoes(id);
         }
-        s.audit("EDITAR_USUARIO", id);
+        s.audit(alteracaoDeSenha ? "ALTERAR_SENHA_USUARIO" : "EDITAR_USUARIO", id);
     }
 
     private void revogarSessoes(long usuarioId) {
@@ -290,7 +372,55 @@ public class CadastroController {
 
     @GetMapping("/auditoria")
     public List<Map<String, Object>> auditoria(@RequestParam(defaultValue = "0") int page) {
-        return s.db.queryForList("SELECT * FROM auditoria WHERE empresa_id=? ORDER BY id DESC LIMIT 100 OFFSET ?", s.empresa(), Math.max(0, page) * 100L);
+        // Resolve metadados atuais, sem consultar/decriptar registros técnicos.
+        // Cada tipo de ação aponta para uma tabela diferente; IDs podem coincidir.
+        return s.db.queryForList("""
+            SELECT a.*, u.nome AS usuario_nome, u.perfil AS usuario_perfil,
+                emp.nome AS empresa_nome,
+                CASE
+                    WHEN a.acao IN ('CONSULTA_CLIENTE','CRIAR_CLIENTE','EDITAR_CLIENTE','DESATIVAR_CLIENTE',
+                         'RESTAURAR_CLIENTE','IMPORTAR_CLIENTE','CONSULTA_HISTORICO_TEXTUAL') THEN 'CLIENTE'
+                    WHEN a.acao IN ('CRIAR_EQUIPAMENTO','EDITAR_EQUIPAMENTO','DESATIVAR_EQUIPAMENTO',
+                         'RESTAURAR_EQUIPAMENTO') THEN 'EQUIPAMENTO'
+                    WHEN a.acao IN ('CRIAR_USUARIO','EDITAR_USUARIO','ALTERAR_SENHA_USUARIO','RESET_SENHA') THEN 'USUARIO'
+                    WHEN a.acao IN ('PREVIA_IMPORTACAO','CONFIRMAR_IMPORTACAO','CANCELAR_IMPORTACAO') THEN 'IMPORTACAO'
+                    WHEN a.acao='ALTERAR_DISPOSITIVO' THEN 'DISPOSITIVO'
+                    ELSE NULL END AS registro_tipo,
+                COALESCE(c.nome, eq.nome, alvo.nome) AS registro_nome,
+                COALESCE(c.codigo, ce.codigo) AS registro_codigo,
+                ce.nome AS registro_cliente
+            FROM auditoria a
+            LEFT JOIN usuarios u ON u.id=a.usuario_id AND u.empresa_id=a.empresa_id
+            JOIN empresas emp ON emp.id=a.empresa_id
+            LEFT JOIN clientes c ON c.id=a.alvo_id AND c.empresa_id=a.empresa_id
+                AND a.acao IN ('CONSULTA_CLIENTE','CRIAR_CLIENTE','EDITAR_CLIENTE','DESATIVAR_CLIENTE',
+                    'RESTAURAR_CLIENTE','IMPORTAR_CLIENTE','CONSULTA_HISTORICO_TEXTUAL')
+            LEFT JOIN equipamentos eq ON eq.id=a.alvo_id
+                AND a.acao IN ('CRIAR_EQUIPAMENTO','EDITAR_EQUIPAMENTO','DESATIVAR_EQUIPAMENTO','RESTAURAR_EQUIPAMENTO')
+                AND EXISTS (SELECT 1 FROM clientes ec WHERE ec.id=eq.cliente_id AND ec.empresa_id=a.empresa_id)
+            LEFT JOIN clientes ce ON ce.id=eq.cliente_id AND ce.empresa_id=a.empresa_id
+            LEFT JOIN usuarios alvo ON alvo.id=a.alvo_id AND alvo.empresa_id=a.empresa_id
+                AND a.acao IN ('CRIAR_USUARIO','EDITAR_USUARIO','ALTERAR_SENHA_USUARIO','RESET_SENHA')
+            WHERE a.empresa_id=? ORDER BY a.id DESC LIMIT 100 OFFSET ?
+            """, s.empresa(), Math.max(0, page) * 100L);
+    }
+
+    @GetMapping("/auditoria/resumo")
+    public Map<String, Object> resumoAuditoria() {
+        if (!gerente()) throw erro(HttpStatus.FORBIDDEN, "Acesso negado");
+        long empresaId = s.empresa();
+        // O total corresponde ao histórico de auditoria; logins ficam na tabela de autenticação.
+        return s.db.queryForMap("""
+                SELECT count(*) AS total,
+                    count(*) FILTER (WHERE acao='CONSULTA_CLIENTE') AS consultas,
+                    count(*) FILTER (WHERE acao IN (
+                        'CRIAR_CLIENTE','EDITAR_CLIENTE','DESATIVAR_CLIENTE','RESTAURAR_CLIENTE',
+                        'IMPORTAR_CLIENTE','CRIAR_EQUIPAMENTO','EDITAR_EQUIPAMENTO',
+                        'DESATIVAR_EQUIPAMENTO','RESTAURAR_EQUIPAMENTO','CRIAR_USUARIO',
+                        'EDITAR_USUARIO','ALTERAR_SENHA_USUARIO','RESET_SENHA')) AS alteracoes,
+                    (SELECT count(*) FROM auth_eventos WHERE empresa_id=? AND evento='LOGIN_SUCESSO') AS acessos
+                FROM auditoria WHERE empresa_id=?
+                """, empresaId, empresaId);
     }
 
     @GetMapping("/dashboard")
@@ -312,12 +442,14 @@ public class CadastroController {
                         ((Number) linha.get("total")).longValue()));
 
         Map<String, Object> resposta = new LinkedHashMap<>();
-        resposta.put(
-                "clientes",
-                s.db.queryForObject(
-                        "SELECT count(*) FROM clientes WHERE empresa_id=? AND ativo",
-                        Long.class,
-                        empresaId));
+        resposta.putAll(s.db.queryForMap("""
+                SELECT count(*) AS "clientesTotal",
+                    count(*) FILTER (WHERE ativo) AS "clientes",
+                    count(*) FILTER (WHERE ativo AND dados_tecnicos_cifrados IS NOT NULL) AS "clientesTextuais",
+                    count(*) FILTER (WHERE ativo AND dados_tecnicos_cifrados IS NULL) AS "clientesSemDados",
+                    count(*) FILTER (WHERE NOT ativo) AS "clientesInativos"
+                FROM clientes WHERE empresa_id=?
+                """, empresaId));
         resposta.put(
                 "equipamentos",
                 s.db.queryForObject(

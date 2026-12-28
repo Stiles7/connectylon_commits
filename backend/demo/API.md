@@ -139,13 +139,13 @@ Sucesso 201, retorna somente `{"id": <id>}`. Nome e email são obrigatórios; o 
 
 ### `PATCH /api/v1/usuarios/{id}`
 
-Corpo parcial com `nome`, `perfil` e/ou `ativo`:
+Corpo parcial com `nome`, `perfil`, `ativo` e/ou `senha`. Uma senha ausente ou em branco mantém a senha atual; uma senha preenchida é validada pela política existente, gravada com BCrypt e revoga as sessões do usuário:
 
 ```json
-{"ativo":false}
+{"nome":"Tecnico Ficticio","senha":"Nova-Senha-Ficticia-92!"}
 ```
 
-Sucesso 200 sem corpo. Alterar perfil ou estado revoga sessões do usuário quando necessário; editar somente o nome mantém sessões. Não é permitido alterar o próprio perfil por esta rota (409). Um usuário de outra empresa retorna 404.
+Sucesso 200 sem corpo. Alterar perfil, estado ou senha revoga sessões do usuário quando necessário; editar somente o nome mantém sessões. A senha e seu hash não são incluídos na auditoria. Não é permitido alterar o próprio usuário por esta rota (409). Um usuário de outra empresa retorna 404. Senhas exigem ao menos 12 caracteres e no máximo 72 bytes UTF-8.
 
 ### `POST /api/v1/usuarios/{id}/reset-senha`
 
@@ -277,3 +277,10 @@ Gerência. Corpo `{"ativo":false}` bloqueia o dispositivo; `{"ativo":true}` o re
 - A sincronização entrega snapshot completo, não deltas; IndexedDB, Service Worker e política offline pertencem às etapas de frontend/PWA.
 - A auditoria registra ação e alvo, não diffs de cada campo. Retenção automatizada de auditoria ainda precisa de política.
 - O parser preserva o formato conhecido; lotes de até 50 são arquivos TXT individuais, não um único TXT com vários clientes.
+
+## Cadastro textual (V5)
+- POST /api/v1/importacoes/textual, multipart files: até 50 clientes no total, cada TXT até 1 MB. Cabeçalho código de 5–6 dígitos + nome; corpo preservado. Resposta modo TEXTUAL, itens com codigo, nome, clienteId, anterior, nomeAnterior, dadosTecnicos, pendencias, alteracoes.
+- POST /api/v1/importacoes/{id}/confirmar: itens selecionados com codigo e alteracoes ["registro"]. Substitui texto integralmente, transacional, com histórico cifrado. Mesmo texto e nome não geram alteração.
+- GET /api/v1/clientes: propriedade textual (boolean, presença de registro, não validação de campos). GET /api/v1/clientes/{id}: dadosTecnicos (string ou null). POST/PATCH aceitam dadosTecnicos; PATCH mantém versao obrigatória. Somente Gerência administra.
+- GET /api/v1/clientes/{id}/historico-textual: últimas 100 versões anteriores (metadados). GET /api/v1/clientes/{id}/historico-textual/{historico}: texto anterior. Somente Gerência da empresa.
+- GET /api/v1/sync/snapshot acrescenta dadosTecnicos, sem retornar o cifrado. Não implica armazenamento offline no frontend.

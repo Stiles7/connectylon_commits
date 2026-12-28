@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3D86FF">
+<title>Dados do cliente | Connect Ylon</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../assets/img/connect-ylon-icon.svg">
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/dashboard.css">
+<link rel="stylesheet" href="../assets/css/clients.css">
+<link rel="stylesheet" href="../assets/css/manage-clients.css">
+<link rel="stylesheet" href="../assets/css/referencia-visual.css">
+<link rel="stylesheet" href="../assets/css/text-record.css">
+<script src="../assets/api-config.js" defer></script>
+<script src="../assets/api.js" defer></script>
+<script src="../assets/auth.js" defer></script>
+<script src="../assets/ui.js" defer></script>
+<script src="../assets/pwa.js" defer></script>
+<script src="../assets/sidebar.js" defer></script>
+<script src="../assets/text-record.js" defer></script>
+<script src="../assets/text-client-page.js" defer></script>
+</head>
+<body>
+<connect-ylon-sidebar base="../"></connect-ylon-sidebar>
+<main class="content client-page">
+<header class="page-header"><div><h1>Dados do cliente</h1><p>Consulte os dados do cadastro e dos equipamentos.</p></div><a class="text-back" href="cliente.html" id="text-back">← Clientes</a></header>
+<p id="text-message" hidden role="status" aria-live="polite"></p>
+<section class="textual-panel" id="text-panel" hidden>
+<header class="textual-panel-header">
+<div><h2 id="text-name"></h2><p>Código <span id="text-code"></span> · <span class="text-status" id="text-active"></span></p></div>
+<div class="textual-actions"><button type="button" class="button button-delete" id="text-toggle" hidden></button><button type="button" class="button button-primary" id="text-edit">Editar</button><button form="text-form" type="submit" class="button button-primary" id="text-save" disabled>Salvar</button><button type="button" class="button button-secondary" id="text-cancel" hidden>Cancelar</button></div>
+</header>
+<div class="textual-meta"><span>LINHA &nbsp; REGISTRO EM TEXTO</span><span id="text-lines"></span></div>
+<div id="text-view"></div>
+<form id="text-form" class="textual-editor" hidden>
+<label>Nome do cliente <input id="text-name-input" maxlength="150" required></label>
+<label>Registro em texto <textarea id="text-input" spellcheck="false" autocomplete="off" required></textarea></label>
+</form>
+</section>
+<aside class="textual-note">Dados sensíveis. Uso restrito à empresa. Não compartilhe.</aside>
+<details class="textual-history" id="text-history" hidden>
+<summary>Histórico de versões</summary>
+<label>Versão anterior <select id="history-list"><option value="">Selecione uma versão</option></select></label>
+<p id="history-message" role="status"></p><div id="history-view"></div>
+<button type="button" class="button button-secondary" id="history-use" hidden>Usar texto desta versão</button>
+</details>
+</main>
+</body>
+</html>

@@ -6,15 +6,21 @@
 	<meta name="theme-color" content="#3D86FF">
 	<meta name="description" content="Consulta técnica de clientes Connect Ylon">
 	<title>Connect Ylon Técnico</title>
-	<link rel="manifest" href="../manifest.webmanifest">
+	<link rel="manifest" href="../../manifest.webmanifest">
 	<link rel="icon" type="image/svg+xml" href="../assets/img/connect-ylon-icon.svg">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-	<link rel="stylesheet" href="../assets/technician-app.css?v=21">
+	<link rel="stylesheet" href="../assets/technician-app.css?v=34">
+	<script src="../assets/api-config.js" defer></script>
+	<script src="../assets/api.js" defer></script>
+	<script src="../assets/auth.js" defer></script>
+	<script src="../assets/ui.js" defer></script>
+	<script src="../assets/equipment-data.js" defer></script>
 	<script src="../assets/pwa.js" defer></script>
-	<script src="../assets/client-data.js" defer></script>
-	<script src="../assets/technician-app.js?v=21" defer></script>
+	<script src="../assets/text-record.js" defer></script>
+	<script src="../assets/technician-app.js?v=34" defer></script>
+	<link rel="stylesheet" href="../assets/css/text-record.css">
 </head>
 <body class="technician-app-body">
 	<main class="tech-app" id="tech-app">
@@ -25,9 +31,14 @@
 			</div>
 
 			<form class="tech-login-form" id="tech-login-form" novalidate>
-				<label class="tech-field" for="tech-username">
-					<span>Usuário</span>
-					<input id="tech-username" name="username" type="text" placeholder="Seu usuário" autocomplete="username" required>
+				<label class="tech-field" for="tech-company">
+					<span>CNPJ da empresa</span>
+					<input id="tech-company" name="empresa" type="text" inputmode="numeric" autocomplete="organization" maxlength="18" placeholder="00.000.000/0000-00" required>
+				</label>
+
+				<label class="tech-field" for="tech-email">
+					<span>E-mail</span>
+					<input id="tech-email" name="email" type="email" placeholder="tecnico@example.com" autocomplete="username" required>
 				</label>
 
 				<label class="tech-field" for="tech-password">
@@ -46,8 +57,7 @@
 
 				<p class="tech-feedback" id="tech-login-feedback" role="alert" hidden></p>
 				<button class="tech-primary-button tech-login-submit" type="submit">Entrar</button>
-				<p class="tech-login-hint">Primeiro acesso? Use as credenciais fornecidas pela Gerência.</p>
-				<button class="tech-preview-link" id="tech-preview" type="button">Visualizar demonstração do app</button>
+				<p class="tech-login-hint">Use o CNPJ da empresa e o e-mail cadastrados pela Gerência.</p>
 			</form>
 		</section>
 
@@ -57,6 +67,7 @@
 					<h1 id="tech-home-title">Olá, Técnico</h1>
 					<p>Cada chamado resolvido é um cliente seguro.</p>
 				</div>
+				<button class="tech-logout-button" id="tech-logout" type="button">Sair</button>
 				<form class="tech-search-form tech-home-search" data-search-form>
 					<label class="tech-search-box">
 						<svg aria-hidden="true" viewBox="0 0 24 24">
@@ -72,21 +83,22 @@
 				<section class="tech-recent-section" aria-labelledby="tech-recent-title">
 					<h2 id="tech-recent-title">Últimas pesquisas</h2>
 					<div class="tech-client-list" id="tech-recent-list"></div>
+					<p class="tech-feedback" id="tech-recent-empty" hidden>Pesquise um cliente para começar.</p>
 				</section>
 
 				<section class="tech-update-card" aria-labelledby="tech-update-title">
 					<div class="tech-update-heading">
 						<span class="tech-update-dot" aria-hidden="true"></span>
-						<h2 id="tech-update-title">Novos dados disponíveis</h2>
+						<h2 id="tech-update-title">Atualização dos dados</h2>
+						<button class="tech-primary-button tech-sync-button" id="tech-sync" type="button">Verificar atualização</button>
 					</div>
-					<p>3 clientes novos e 5 alterações</p>
-					<button class="tech-primary-button tech-sync-button" id="tech-sync" type="button">Atualizar dados</button>
+					<p id="tech-revision">Revisão atual: —</p>
 				</section>
 
 				<section class="tech-sync-card" aria-label="Estado da conexão">
 					<div>
-						<p>Última sincronização</p>
-						<strong id="tech-sync-time">Hoje, 08:12</strong>
+						<p>Última atualização dos dados</p>
+						<strong id="tech-sync-time">—</strong>
 					</div>
 					<span class="tech-online-state" id="tech-online-state">
 						<span class="tech-status-dot" aria-hidden="true"></span>
@@ -116,6 +128,7 @@
 			<div class="tech-results-content">
 				<h1 class="tech-results-count" id="tech-results-title" aria-live="polite"></h1>
 				<div class="tech-client-list" id="tech-results-list"></div>
+				<p class="tech-feedback" id="tech-results-message" role="status" hidden></p>
 				<div class="tech-empty-state" id="tech-empty-state" hidden>
 					<div class="tech-empty-icon">
 						<img src="../assets/img/camera-security.png" alt="">

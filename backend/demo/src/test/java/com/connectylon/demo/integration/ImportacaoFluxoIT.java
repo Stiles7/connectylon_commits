@@ -85,6 +85,139 @@ class ImportacaoFluxoIT {
     }
 
     @Test
+    void deveCalcularTotaisGlobaisEFiltrarAntesDaPaginacao() throws Exception {
+        String token = autenticar(empresaA, gerenteAEmail);
+        String tokenB = autenticar(empresaB, gerenteBEmail);
+        db.update("""
+                INSERT INTO clientes(empresa_id,codigo,nome)
+                SELECT ?, 'SEM-' || n, 'A Cliente ' || n FROM generate_series(1,51) n
+                """, empresaA.id());
+        db.update("INSERT INTO clientes(empresa_id,codigo,nome,ativo) VALUES (?,?,?,false)",
+                empresaA.id(),"INATIVO","B Cliente inativo");
+        assertEquals(201,status(executar(post("/api/v1/clientes"),
+                Map.of("codigo","COM","nome","Z Cliente completo","dadosTecnicos","Texto de teste"),token)));
+        var dash = lerResumo("/api/v1/dashboard",token);
+        assertEquals(53L,numero(dash,"clientesTotal"));
+        assertEquals(52L,numero(dash,"clientes"));
+        assertEquals(1L,numero(dash,"clientesTextuais"));
+        assertEquals(51L,numero(dash,"clientesSemDados"));
+        assertEquals(1L,numero(dash,"clientesInativos"));
+        assertEquals(0L,numero(lerResumo("/api/v1/dashboard",tokenB),"clientesTotal"));
+        var filtrado = mockMvc.perform(get("/api/v1/clientes")
+                .param("filtro","complete").param("page","0").param("size","50")
+                .header("Authorization",bearer(token))).andReturn();
+        assertEquals(200,status(filtrado));
+        assertTrue(filtrado.getResponse().getContentAsString().contains("Z Cliente completo"));
+        assertFalse(filtrado.getResponse().getContentAsString().contains("A Cliente"));
+        assertEquals(400,status(mockMvc.perform(get("/api/v1/clientes").param("filtro","invalido")
+                .header("Authorization",bearer(token))).andReturn()));
+        String emailTec = dados.novoEmail("tecnico-totais");
+        dados.criarUsuario(empresaA,"Técnico",emailTec,SENHA,"TECNICO",true);
+        String tecnico = autenticar(empresaA,emailTec);
+        var inativos = mockMvc.perform(get("/api/v1/clientes").param("filtro","inactive")
+                .header("Authorization",bearer(tecnico))).andReturn();
+        assertEquals(200,status(inativos));
+        assertEquals("[]",inativos.getResponse().getContentAsString().trim());
+        assertEquals(403,status(mockMvc.perform(get("/api/v1/auditoria/resumo")
+                .header("Authorization",bearer(tecnico))).andReturn()));
+
+        var antes = lerResumo("/api/v1/auditoria/resumo",token);
+        long ator = db.queryForObject("SELECT id FROM usuarios WHERE empresa_id=? AND email=?",
+                Long.class,empresaA.id(),gerenteAEmail);
+        db.update("""
+                INSERT INTO auditoria(empresa_id,usuario_id,acao)
+                SELECT ?, ?, 'CONSULTA_CLIENTE' FROM generate_series(1,130)
+                """,empresaA.id(),ator);
+        db.update("""
+                INSERT INTO auditoria(empresa_id,usuario_id,acao)
+                SELECT ?, ?, 'EDITAR_CLIENTE' FROM generate_series(1,7)
+                """,empresaA.id(),ator);
+        var depois = lerResumo("/api/v1/auditoria/resumo",token);
+        assertEquals(numero(antes,"total")+137,numero(depois,"total"));
+        assertEquals(numero(antes,"consultas")+130,numero(depois,"consultas"));
+        assertEquals(numero(antes,"alteracoes")+7,numero(depois,"alteracoes"));
+        assertEquals(2L,numero(depois,"acessos"));
+        assertEquals(0L,numero(lerResumo("/api/v1/auditoria/resumo",tokenB),"total"));
+        assertEquals(1L,numero(lerResumo("/api/v1/auditoria/resumo",tokenB),"acessos"));
+        for (int pagina=0; pagina<2; pagina++) {
+            assertEquals(200,status(mockMvc.perform(get("/api/v1/auditoria").param("page",String.valueOf(pagina))
+                    .header("Authorization",bearer(token))).andReturn()));
+            assertEquals(depois,lerResumo("/api/v1/auditoria/resumo",token));
+        }
+    }
+
+    private Map<String,Object> lerResumo(String rota,String token) throws Exception {
+        var res = mockMvc.perform(get(rota).header("Authorization",bearer(token))).andReturn();
+        assertEquals(200,status(res));
+        return Json.ler(res.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void deveImportarTextoEmLotePreservarHistoricoEIsolarEmpresa() throws Exception {
+        String token = autenticar(empresaA, gerenteAEmail);
+        String tokenB = autenticar(empresaB, gerenteBEmail);
+        String original = "M-0000 I-0000\r\n\r\n\tCampo  -  texto fictício\r\n";
+        String novo = "Campo - atualizado\n";
+        var previa = mockMvc.perform(multipart("/api/v1/importacoes/textual")
+                .file(arquivo("lote.txt", "00450 Cliente A\r\n"+original+"00451 Cliente B\nOutro texto\n"))
+                .header("Authorization", bearer(token))).andReturn();
+        assertEquals(201,status(previa));
+        var p = Json.ler(previa.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertEquals("TEXTUAL",p.get("modo"));
+        assertEquals(2,lista(p.get("itens")).size());
+        assertEquals(original,mapa(lista(p.get("itens")).get(0)).get("dadosTecnicos"));
+        assertEquals(0L,contar("SELECT count(*) FROM clientes WHERE empresa_id=?",empresaA.id()));
+        var selecao = Map.of("itens",List.of(Map.of("codigo","00450","alteracoes",List.of("registro"))));
+        assertEquals(200,status(executar(post("/api/v1/importacoes/"+numero(p,"id")+"/confirmar"),selecao,token)));
+        assertEquals(1L,contar("SELECT count(*) FROM clientes WHERE empresa_id=?",empresaA.id()));
+        long cid = db.queryForObject("SELECT id FROM clientes WHERE empresa_id=? AND codigo='00450'",Long.class,empresaA.id());
+        String cipher=db.queryForObject("SELECT dados_tecnicos_cifrados FROM clientes WHERE id=?",String.class,cid);
+        assertFalse(cipher.contains("Campo"));
+        var detalhe = mockMvc.perform(get("/api/v1/clientes/"+cid).header("Authorization",bearer(token))).andReturn();
+        assertEquals(original,Json.ler(detalhe.getResponse().getContentAsString(StandardCharsets.UTF_8)).get("dadosTecnicos"));
+        var segunda=mockMvc.perform(multipart("/api/v1/importacoes/textual").file(arquivo("lote.txt","00450 Cliente A\n"+novo))
+                .header("Authorization",bearer(token))).andReturn();
+        assertEquals(201,status(segunda));
+        var p2=Json.ler(segunda.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(original,mapa(lista(p2.get("itens")).get(0)).get("anterior"));
+        assertEquals(200,status(executar(post("/api/v1/importacoes/"+numero(p2,"id")+"/confirmar"),selecao,token)));
+        var historico=mockMvc.perform(get("/api/v1/clientes/"+cid+"/historico-textual").header("Authorization",bearer(token))).andReturn();
+        assertEquals(200,status(historico));
+        long hid=db.queryForObject("SELECT id FROM historico_textual_clientes WHERE cliente_id=?",Long.class,cid);
+        var antiga=mockMvc.perform(get("/api/v1/clientes/"+cid+"/historico-textual/"+hid).header("Authorization",bearer(token))).andReturn();
+        assertEquals(original,Json.ler(antiga.getResponse().getContentAsString(StandardCharsets.UTF_8)).get("dadosTecnicos"));
+        var proibida=mockMvc.perform(get("/api/v1/clientes/"+cid+"/historico-textual/"+hid).header("Authorization",bearer(tokenB))).andReturn();
+        assertEquals(404,status(proibida));
+        String emailTec=dados.novoEmail("tecnico-textual");
+        dados.criarUsuario(empresaA,"Técnico fictício",emailTec,SENHA,"TECNICO",true);
+        String tecnico=autenticar(empresaA,emailTec);
+        var leitura=mockMvc.perform(get("/api/v1/clientes/"+cid).header("Authorization",bearer(tecnico))).andReturn();
+        assertEquals(200,status(leitura));
+        assertEquals(novo,Json.ler(leitura.getResponse().getContentAsString(StandardCharsets.UTF_8)).get("dadosTecnicos"));
+        assertEquals(403,status(mockMvc.perform(get("/api/v1/clientes/"+cid+"/historico-textual").header("Authorization",bearer(tecnico))).andReturn()));
+        assertEquals(403,status(executar(patch("/api/v1/clientes/"+cid),Map.of("versao",2,"dadosTecnicos","sem permissão"),tecnico)));
+        long consultas = contar("SELECT count(*) FROM auditoria WHERE empresa_id=? AND acao='CONSULTA_CLIENTE' AND alvo_id=?",empresaA.id(),cid);
+        var resumo = mockMvc.perform(get("/api/v1/clientes/"+cid+"/resumo").header("Authorization",bearer(token))).andReturn();
+        assertEquals(200,status(resumo));
+        var metadata=Json.ler(resumo.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertEquals(Boolean.TRUE,metadata.get("textual"));
+        assertFalse(metadata.containsKey("dadosTecnicos"));
+        assertEquals(consultas,contar("SELECT count(*) FROM auditoria WHERE empresa_id=? AND acao='CONSULTA_CLIENTE' AND alvo_id=?",empresaA.id(),cid));
+        assertEquals(403,status(mockMvc.perform(get("/api/v1/clientes/"+cid+"/resumo").header("Authorization",bearer(tecnico))).andReturn()));
+        assertEquals(404,status(mockMvc.perform(get("/api/v1/clientes/"+cid+"/resumo").header("Authorization",bearer(tokenB))).andReturn()));
+        var audit=mockMvc.perform(get("/api/v1/auditoria").header("Authorization",bearer(token))).andReturn();
+        assertEquals(200,status(audit));
+        String auditJson=audit.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(auditJson.contains("\"usuario_nome\":\"Gerente importacao A\""));
+        assertTrue(auditJson.contains("\"registro_codigo\":\"00450\""));
+        assertTrue(auditJson.contains("\"registro_nome\":\"Cliente A\""));
+        assertFalse(auditJson.contains("Campo - atualizado"));
+        var auditB=mockMvc.perform(get("/api/v1/auditoria").header("Authorization",bearer(tokenB))).andReturn();
+        assertFalse(auditB.getResponse().getContentAsString(StandardCharsets.UTF_8).contains("Cliente A"));
+
+    }
+
+    @Test
     void deveCriarPreviaConfirmarSelecaoEManterConfirmacaoIdempotente() throws Exception {
         String token = autenticar(empresaA, gerenteAEmail);
         MvcResult previa = enviar(ARQUIVO_VALIDO, token);

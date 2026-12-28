@@ -1,194 +1,206 @@
-const activities = [
-	{ date: '2026-11-12', time: '10:42', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999001 · 999001', origin: 'Aplicativo', description: 'Consultou os dados do cliente de código 999001.' },
-	{ date: '2026-11-12', time: '10:38', user: 'Connect Ylon', action: 'Alteração', record: 'Cliente 999002 · 999002', origin: 'Painel web', description: 'Atualizou informações dos equipamentos cadastrados.' },
-	{ date: '2026-11-12', time: '10:31', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999003 · 999003', origin: 'Aplicativo', description: 'Consultou os dados do cliente de código 999003.' },
-	{ date: '2026-11-12', time: '10:15', user: 'Connect Ylon', action: 'Alteração', record: 'Cliente 999004 · 999004', origin: 'Painel web', description: 'Editou dados de acesso dos equipamentos do cliente.' },
-	{ date: '2026-11-12', time: '09:54', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999005 · 999005', origin: 'Aplicativo', description: 'Consultou os dados do cliente de código 999005.' },
-	{ date: '2026-11-12', time: '09:30', user: 'Connect Ylon', action: 'Acesso', record: 'Entrada no sistema', origin: 'Aplicativo', description: 'Entrou no sistema pelo aplicativo.' },
-	{ date: '2026-11-12', time: '08:40', user: 'Connect Ylon', action: 'Importação', record: 'clientes_2026-11-12.txt', origin: 'Painel web', description: 'Importou arquivo de clientes do Moni Software.' },
-	{ date: '2026-11-12', time: '08:32', user: 'Connect Ylon', action: 'Acesso', record: 'Entrada no sistema', origin: 'Painel web', description: 'Entrou no sistema pelo painel web.' },
-	{ date: '2026-11-12', time: '08:18', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999001 · 999001', origin: 'Painel web', description: 'Consultou o histórico do cliente de código 999001.' },
-	{ date: '2026-11-12', time: '08:06', user: 'Connect Ylon', action: 'Acesso', record: 'Entrada no sistema', origin: 'Aplicativo', description: 'Entrou no sistema pelo aplicativo.' },
-	{ date: '2026-11-12', time: '07:52', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999003 · 999003', origin: 'Aplicativo', description: 'Consultou as informações dos equipamentos.' },
-	{ date: '2026-11-12', time: '07:45', user: 'Connect Ylon', action: 'Alteração', record: 'Cliente 999005 · 999005', origin: 'Painel web', description: 'Atualizou os dados de contato do cliente.' },
-	{ date: '2026-11-12', time: '07:32', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999004 · 999004', origin: 'Aplicativo', description: 'Consultou os dados do cliente de código 999004.' },
-	{ date: '2026-11-12', time: '07:20', user: 'Connect Ylon', action: 'Acesso', record: 'Entrada no sistema', origin: 'Aplicativo', description: 'Entrou no sistema pelo aplicativo.' },
-	{ date: '2026-11-12', time: '07:05', user: 'Connect Ylon', action: 'Importação', record: 'clientes_2026-11-05.txt', origin: 'Painel web', description: 'Revisou o relatório da importação anterior.' },
-	{ date: '2026-11-12', time: '06:48', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999002 · 999002', origin: 'Aplicativo', description: 'Consultou os dados do cliente de código 999002.' },
-	{ date: '2026-11-12', time: '06:35', user: 'Connect Ylon', action: 'Acesso', record: 'Entrada no sistema', origin: 'Painel web', description: 'Entrou no sistema pelo painel web.' },
-	{ date: '2026-11-12', time: '06:22', user: 'Connect Ylon', action: 'Alteração', record: 'Cliente 999003 · 999003', origin: 'Painel web', description: 'Atualizou os dados de acesso do cliente.' },
-	{ date: '2026-11-12', time: '06:08', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999005 · 999005', origin: 'Aplicativo', description: 'Consultou os dados do cliente de código 999005.' },
-	{ date: '2026-11-12', time: '05:54', user: 'Connect Ylon', action: 'Acesso', record: 'Entrada no sistema', origin: 'Aplicativo', description: 'Entrou no sistema pelo aplicativo.' },
-	{ date: '2026-11-12', time: '05:40', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999004 · 999004', origin: 'Painel web', description: 'Consultou os dados do cliente de código 999004.' },
-	{ date: '2026-11-12', time: '05:18', user: 'Connect Ylon', action: 'Alteração', record: 'Cliente 999001 · 999001', origin: 'Painel web', description: 'Atualizou os dados de um equipamento.' },
-	{ date: '2026-11-12', time: '05:02', user: 'Connect Ylon', action: 'Acesso', record: 'Entrada no sistema', origin: 'Aplicativo', description: 'Entrou no sistema pelo aplicativo.' },
-	{ date: '2026-11-12', time: '04:47', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999002 · 999002', origin: 'Aplicativo', description: 'Consultou os dados do cliente de código 999002.' },
-	{ date: '2026-11-11', time: '18:22', user: 'Connect Ylon', action: 'Alteração', record: 'Cliente 999005 · 999005', origin: 'Painel web', description: 'Atualizou os dados do cliente.' },
-	{ date: '2026-11-11', time: '17:50', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999001 · 999001', origin: 'Aplicativo', description: 'Consultou os dados do cliente de código 999001.' },
-	{ date: '2026-11-11', time: '16:41', user: 'Connect Ylon', action: 'Acesso', record: 'Entrada no sistema', origin: 'Painel web', description: 'Entrou no sistema pelo painel web.' },
-	{ date: '2026-11-11', time: '15:16', user: 'Connect Ylon', action: 'Importação', record: 'clientes_2026-11-11.txt', origin: 'Painel web', description: 'Importou arquivo de clientes do Moni Software.' },
-	{ date: '2026-11-10', time: '14:32', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999003 · 999003', origin: 'Aplicativo', description: 'Consultou os dados do cliente de código 999003.' },
-	{ date: '2026-11-10', time: '13:10', user: 'Connect Ylon', action: 'Acesso', record: 'Entrada no sistema', origin: 'Painel web', description: 'Entrou no sistema pelo painel web.' },
-	{ date: '2026-11-10', time: '11:06', user: 'Connect Ylon', action: 'Alteração', record: 'Cliente 999004 · 999004', origin: 'Painel web', description: 'Atualizou os dados de acesso dos equipamentos.' },
-	{ date: '2026-11-10', time: '09:48', user: 'Connect Ylon', action: 'Consulta', record: 'Cliente 999005 · 999005', origin: 'Aplicativo', description: 'Consultou os dados do cliente de código 999005.' }
-];
+(() => {
+	const session = window.connectYlonAuth.requireRole(['GERENCIA']);
+	if (!session) return;
 
-const pageSize = 8;
-const defaultTotal = 248;
-let currentPage = 1;
+	const api = window.connectYlonApi;
+	const ui = window.connectYlonUi;
+	const display = window.connectYlonAuditDisplay;
+	const filtersForm = document.querySelector('#audit-filters');
+	const activityBody = document.querySelector('#audit-body');
+	const emptyState = document.querySelector('#audit-empty');
+	const message = document.querySelector('#audit-message');
+	const detailDialog = document.querySelector('#audit-detail-dialog');
+	const pageSize = 100;
+	let records = [];
+	let summaryRequest = 0;
+	let summaryLoaded = false;
 
-const filtersForm = document.querySelector('#audit-filters');
-const periodFilter = document.querySelector('#audit-period');
-const userFilter = document.querySelector('#audit-user');
-const actionFilter = document.querySelector('#audit-action');
-const searchInput = document.querySelector('#audit-search');
-const activityBody = document.querySelector('#audit-body');
-const emptyState = document.querySelector('#audit-empty');
-const rangeLabel = document.querySelector('#audit-range');
-const periodCount = document.querySelector('#audit-period-count');
-const pageNumbers = document.querySelector('#audit-page-numbers');
-const detailDialog = document.querySelector('#audit-detail-dialog');
+	document.querySelector('#audit-profile').textContent = 'Connect Ylon · Gerência';
+	const today = new Intl.DateTimeFormat('pt-BR').format(new Date());
+	document.querySelector('#audit-period option[value="day"]').textContent = `${today} a ${today}`;
 
-function escapeHtml(value) {
-	return String(value).replace(/[&<>"']/g, (character) => ({
-		'&': '&amp;',
-		'<': '&lt;',
-		'>': '&gt;',
-		'"': '&quot;',
-		"'": '&#39;'
-	})[character]);
-}
+	const actionLabels = {
+		CONSULTA_CLIENTE: 'Consulta de cliente',
+		CONSULTA_HISTORICO_TEXTUAL: 'Consulta de histórico',
+		ALTERAR_SENHA_USUARIO: 'Alteração de senha',
+		CRIAR_CLIENTE: 'Cadastro de cliente',
+		EDITAR_CLIENTE: 'Edição de cliente',
+		DESATIVAR_CLIENTE: 'Desativação de cliente',
+		RESTAURAR_CLIENTE: 'Restauração de cliente',
+		CRIAR_EQUIPAMENTO: 'Cadastro de equipamento',
+		EDITAR_EQUIPAMENTO: 'Edição de equipamento',
+		DESATIVAR_EQUIPAMENTO: 'Desativação de equipamento',
+		RESTAURAR_EQUIPAMENTO: 'Restauração de equipamento',
+		CRIAR_USUARIO: 'Cadastro de usuário',
+		EDITAR_USUARIO: 'Edição de usuário',
+		RESET_SENHA: 'Redefinição de senha',
+		SYNC_SNAPSHOT: 'Download de sincronização',
+		SYNC_CONFIRMAR: 'Confirmação de sincronização',
+		ALTERAR_DISPOSITIVO: 'Alteração de dispositivo',
+		PREVIA_IMPORTACAO: 'Prévia de importação',
+		CANCELAR_IMPORTACAO: 'Cancelamento de importação',
+		IMPORTAR_CLIENTE: 'Importação de cliente',
+		CONFIRMAR_IMPORTACAO: 'Confirmação de importação',
+		LOGIN_SUCESSO: 'Login realizado',
+		LOGIN_INVALIDO: 'Tentativa de login inválida',
+		LOGOUT: 'Logout realizado',
+		REFRESH_SUCESSO: 'Sessão renovada',
+		SESSOES_REVOGADAS: 'Sessões revogadas',
+		RATE_LIMIT_IP: 'Limite de tentativas por IP',
+		RATE_LIMIT_PAR: 'Limite de tentativas de autenticação',
+		TENTATIVAS_DISTRIBUIDAS: 'Tentativas distribuídas'
+	};
 
-function formatDate(value) {
-	const [year, month, day] = value.split('-');
-	return `${day}/${month}/${year}`;
-}
+	function formatAction(action) {
+		return actionLabels[action] || String(action || 'Ação não informada').replace(/_/g, ' ').toLowerCase();
+	}
 
-function getFilteredActivities() {
-	const query = searchInput.value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-	const period = periodFilter.value;
+	function category(action) {
+		const value = String(action || '').toUpperCase();
+		if (value.includes('CONSULTA')) return 'consulta';
+		if (value.includes('IMPORT') || value.includes('PREVIA')) return 'importacao';
+		if (value.startsWith('SYNC_')) return 'sincronizacao';
+		if (value.includes('LOGIN') || value.includes('LOGOUT')) return 'acesso';
+		if (value.includes('SESSAO') || value.includes('RATE_LIMIT') || value.includes('TENTATIVAS') || value.includes('REFRESH')) return 'seguranca';
+		if (/CRIAR|EDITAR|DESATIVAR|RESTAURAR|ALTERAR|RESET/.test(value)) return 'alteracao';
+		return 'outro';
+	}
 
-	return activities.filter((activity) => {
-		const inPeriod = period === 'all'
-			|| (period === 'day' && activity.date === '2026-11-12')
-			|| (period === '7days' && activity.date >= '2026-11-06')
-			|| (period === '30days' && activity.date >= '2026-10-13');
-		const matchesUser = userFilter.value === 'all' || activity.user === userFilter.value;
-		const matchesAction = actionFilter.value === 'all' || activity.action === actionFilter.value;
-		const searchableText = `${activity.record} ${activity.description} ${activity.user} ${activity.action}`
-			.normalize('NFD')
-			.replace(/[\u0300-\u036f]/g, '')
-			.toLowerCase();
-		return inPeriod && matchesUser && matchesAction && searchableText.includes(query);
+	function isWithinPeriod(record) {
+		const eventTime = new Date(record.ocorrido_em).getTime();
+		if (!Number.isFinite(eventTime)) return false;
+		const now = Date.now();
+		const period = document.querySelector('#audit-period').value;
+		if (period === 'day') {
+			const startOfDay = new Date();
+			startOfDay.setHours(0, 0, 0, 0);
+			return eventTime >= startOfDay.getTime() && eventTime <= now;
+		}
+		const ranges = { '7days': 7 * 24 * 60 * 60 * 1000, '30days': 30 * 24 * 60 * 60 * 1000 };
+		return !ranges[period] || (eventTime <= now && now - eventTime <= ranges[period]);
+	}
+
+	function matchingRecords() {
+		const query = document.querySelector('#audit-search').value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+		const user = document.querySelector('#audit-user').value;
+		const action = document.querySelector('#audit-action').value;
+		return records.filter((record) => {
+			const matchesUser = user === 'all' || String(record.usuario_id ?? '—') === user;
+			const matchesAction = action === 'all' || category(record.acao) === action;
+			return isWithinPeriod(record) && matchesUser && matchesAction && display.matches(record, query, formatAction(record.acao));
+		});
+	}
+
+	function populateUserFilter() {
+		const select = document.querySelector('#audit-user');
+		const current = select.value;
+		const users = new Map();
+		for (const record of records) {
+			if (record.usuario_id != null) users.set(String(record.usuario_id), display.user(record));
+		}
+		if (current && current !== 'all' && !users.has(current)) users.set(current,'Usuário #'+current);
+		select.innerHTML = '<option value="all">Todos os usuários</option>' + [...users]
+			.sort((a,b) => a[1].localeCompare(b[1],'pt-BR'))
+			.map(([id,name]) => `<option value="${ui.escapeHtml(id)}">${ui.escapeHtml(name)}${[...users.values()].filter(n=>n===name).length>1?' (#'+ui.escapeHtml(id)+')':''}</option>`)
+			.join('');
+		if ([...select.options].some((option) => option.value === current)) select.value = current;
+	}
+
+	function renderAudit() {
+		const matching = matchingRecords();
+		const count = records.length;
+		emptyState.textContent = 'Nenhum registro carregado corresponde aos filtros selecionados.';
+		document.querySelector('#audit-period-count').textContent = `${matching.length} de ${count} eventos carregados`;
+		document.querySelector('#audit-range').textContent = count ? `${matching.length} evento(s) após os filtros · ${count} carregados` : 'Nenhum evento carregado';
+		activityBody.innerHTML = matching.map((record) => {
+			const action = String(record.acao || '');
+			const actionClass = category(action);
+			const name = display.user(record);
+			const role = display.role(record);
+			return `
+				<tr>
+					<td>${ui.escapeHtml(ui.formatDate(record.ocorrido_em, true))}</td>
+					<td class="audit-user">${ui.escapeHtml(name)}${role && name.localeCompare(role,'pt-BR',{sensitivity:'base'}) !== 0 ? '<div class="audit-meta">'+ui.escapeHtml(role)+'</div>':''}</td>
+					<td><span class="audit-action-badge ${actionClass}">${ui.escapeHtml(formatAction(action))}</span></td>
+					<td>${ui.escapeHtml(display.target(record))}${display.targetMeta(record)?'<div class="audit-meta">'+ui.escapeHtml(display.targetMeta(record))+'</div>':''}</td>
+					<td class="audit-origin">${ui.escapeHtml(display.company(record))}</td>
+					<td><button class="view-client audit-detail-link" type="button" data-audit-id="${Number(record.id)}">Ver registro</button></td>
+				</tr>
+			`;
+		}).join('');
+		emptyState.hidden = matching.length > 0;
+		activityBody.hidden = matching.length === 0;
+	}
+
+	const auditPager = window.connectYlonScroll.mount({
+		body: activityBody, label: 'Histórico de atividades', size: pageSize,
+		fetchPage: page => api.get(`/auditoria?page=${page}`),
+		onReset() { records = []; renderAudit(); },
+		onPage(rows) {
+			records = window.connectYlonScroll.mergeById(records, rows);
+			populateUserFilter();
+			renderAudit();
+		},
+		errorMessage: ui.errorMessage
 	});
-}
-
-function renderPagination(pageCount) {
-	document.querySelector('#audit-previous').disabled = currentPage <= 1;
-	document.querySelector('#audit-next').disabled = currentPage >= pageCount;
-	pageNumbers.innerHTML = Array.from({ length: pageCount }, (_, index) => {
-		const page = index + 1;
-		return `<button class="audit-page-number ${page === currentPage ? 'active' : ''}" type="button" data-page="${page}" aria-label="Página ${page}" ${page === currentPage ? 'aria-current="page"' : ''}>${page}</button>`;
-	}).join('');
-}
-
-function renderActivities() {
-	const matching = getFilteredActivities();
-	const pageCount = Math.max(1, Math.ceil(matching.length / pageSize));
-	currentPage = Math.min(currentPage, pageCount);
-	const start = (currentPage - 1) * pageSize;
-	const visible = matching.slice(start, start + pageSize);
-	const isDefaultView = periodFilter.value === 'day'
-		&& userFilter.value === 'all'
-		&& actionFilter.value === 'all'
-		&& !searchInput.value.trim();
-	const total = isDefaultView ? defaultTotal : matching.length;
-
-	activityBody.innerHTML = visible.map((activity) => {
-		const activityIndex = activities.indexOf(activity);
-		const actionClass = activity.action.toLowerCase().replace('ç', 'c').replace('ã', 'a');
-		return `
-			<tr>
-				<td>${formatDate(activity.date)} ${activity.time}</td>
-				<td class="audit-user">${escapeHtml(activity.user)}</td>
-				<td><span class="audit-action-badge ${actionClass}">${escapeHtml(activity.action)}</span></td>
-				<td>${escapeHtml(activity.record)}</td>
-				<td class="audit-origin">${escapeHtml(activity.origin)}</td>
-				<td><button class="view-client audit-detail-link" type="button" data-activity="${activityIndex}">Ver registro</button></td>
-			</tr>
-		`;
-	}).join('');
-
-	emptyState.hidden = matching.length > 0;
-	activityBody.hidden = matching.length === 0;
-	const firstRecord = matching.length ? start + 1 : 0;
-	const lastRecord = Math.min(start + visible.length, matching.length);
-	rangeLabel.textContent = `Mostrando ${firstRecord}–${lastRecord} de ${total} registros`;
-	periodCount.textContent = `${total} registros no período`;
-	renderPagination(pageCount);
-}
-
-function showActivity(index) {
-	const activity = activities[index];
-	if (!activity) return;
-
-	document.querySelector('#audit-detail-date').textContent = `${formatDate(activity.date)} às ${activity.time}`;
-	document.querySelector('#audit-detail-title').textContent = activity.action;
-	document.querySelector('#audit-detail-list').innerHTML = `
-		<div><dt>Usuário</dt><dd>${escapeHtml(activity.user)}</dd></div>
-		<div><dt>Registro</dt><dd>${escapeHtml(activity.record)}</dd></div>
-		<div><dt>Origem</dt><dd>${escapeHtml(activity.origin)}</dd></div>
-		<div><dt>Tipo de ação</dt><dd>${escapeHtml(activity.action)}</dd></div>
-	`;
-	document.querySelector('#audit-detail-description').textContent = activity.description;
-	detailDialog.showModal();
-}
-
-filtersForm.addEventListener('submit', (event) => {
-	event.preventDefault();
-	currentPage = 1;
-	renderActivities();
-});
-
-document.querySelector('#clear-audit-filters').addEventListener('click', () => {
-	periodFilter.value = 'day';
-	userFilter.value = 'all';
-	actionFilter.value = 'all';
-	searchInput.value = '';
-	currentPage = 1;
-	renderActivities();
-});
-
-pageNumbers.addEventListener('click', (event) => {
-	const button = event.target.closest('[data-page]');
-	if (!button) return;
-	currentPage = Number(button.dataset.page);
-	renderActivities();
-});
-
-document.querySelector('#audit-previous').addEventListener('click', () => {
-	if (currentPage > 1) {
-		currentPage -= 1;
-		renderActivities();
+	async function refreshSummary() {
+		const request = ++summaryRequest;
+		const note = document.querySelector('#audit-summary-message');
+		const fields = [['total','total'],['consultations','consultas'],['changes','alteracoes'],['accesses','acessos']];
+		try {
+			const data = await api.get('/auditoria/resumo');
+			if (request !== summaryRequest) return;
+			if (!fields.every(([,key]) => Number.isSafeInteger(data?.[key]) && data[key] >= 0)) throw new Error('Resumo inválido.');
+			for (const [id,key] of fields) document.querySelector('#audit-'+id).textContent = data[key].toLocaleString('pt-BR');
+			summaryLoaded = true;
+			note.textContent = '';
+		} catch {
+			if (request !== summaryRequest) return;
+			note.textContent = 'Não foi possível atualizar os totais' + (summaryLoaded ? ' (exibindo a última consulta).' : '.');
+		}
 	}
-});
-
-document.querySelector('#audit-next').addEventListener('click', () => {
-	const pageCount = Math.max(1, Math.ceil(getFilteredActivities().length / pageSize));
-	if (currentPage < pageCount) {
-		currentPage += 1;
-		renderActivities();
+	function loadAudit() {
+		ui.setMessage(message, '');
+		return Promise.all([refreshSummary(), auditPager.reset()]);
 	}
-});
 
-activityBody.addEventListener('click', (event) => {
-	const button = event.target.closest('.audit-detail-link');
-	if (button) showActivity(Number(button.dataset.activity));
-});
+	function showRecord(id) {
+		const record = records.find((item) => Number(item.id) === id);
+		if (!record) return;
+		document.querySelector('#audit-detail-date').textContent = ui.formatDate(record.ocorrido_em, true);
+		document.querySelector('#audit-detail-title').textContent = formatAction(record.acao);
+		const fields = [
+			['Usuário',display.user(record)], ['Perfil',display.role(record)], ['Empresa',display.company(record)],
+			['Registro',display.target(record)], ['Referência',display.targetMeta(record)],
+			['Ação',formatAction(record.acao)], ['ID do evento','#'+record.id],
+			['ID interno do registro',record.alvo_id], ['ID interno do usuário',record.usuario_id]
+		];
+		document.querySelector('#audit-detail-list').innerHTML = fields.filter(([,v])=>v!=null&&v!=='').map(([label,value]) =>
+			`<div><dt>${ui.escapeHtml(label)}</dt><dd>${ui.escapeHtml(value)}</dd></div>`).join('');
+		document.querySelector('#audit-detail-description').textContent = 'Nomes e códigos correspondem aos cadastros atuais. O ID do evento identifica a atividade registrada.';
+		detailDialog.showModal();
+	}
 
-detailDialog.querySelector('.dialog-close').addEventListener('click', () => detailDialog.close());
-detailDialog.addEventListener('click', (event) => {
-	if (event.target === detailDialog) detailDialog.close();
-});
+	filtersForm.addEventListener('submit', (event) => {
+		event.preventDefault();
+		renderAudit();
+	});
+	document.querySelector('#clear-audit-filters').addEventListener('click', () => {
+		document.querySelector('#audit-period').value = 'day';
+		document.querySelector('#audit-user').value = 'all';
+		document.querySelector('#audit-action').value = 'all';
+		document.querySelector('#audit-search').value = '';
+		renderAudit();
+	});
+	document.querySelector('#audit-refresh').addEventListener('click', () => void loadAudit());
+	activityBody.addEventListener('click', (event) => {
+		const button = event.target.closest('[data-audit-id]');
+		if (button) showRecord(Number(button.dataset.auditId));
+	});
+	detailDialog.querySelector('.dialog-close').addEventListener('click', () => detailDialog.close());
+	detailDialog.addEventListener('click', (event) => {
+		if (event.target === detailDialog) detailDialog.close();
+	});
 
-renderActivities();
+	void loadAudit();
+})();

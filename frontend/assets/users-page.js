@@ -1,208 +1,298 @@
-const sharedDemoEmail = 'connectylon@gmail.com';
-const users = [
-	{ id: 1, name: 'Connect Ylon', fullName: 'Connect Ylon', email: sharedDemoEmail, username: 'usuario999001', role: 'Aux. Técnico', status: 'Ativo', lastAccess: '14/11/2026 · 09:42' },
-	{ id: 2, name: 'Connect Ylon', fullName: 'Connect Ylon', email: sharedDemoEmail, username: 'usuario999002', role: 'Supervisor', status: 'Ativo', lastAccess: '14/11/2026 · 08:15' },
-	{ id: 3, name: 'Connect Ylon', fullName: 'Connect Ylon', email: sharedDemoEmail, username: 'usuario999003', role: 'Técnico', status: 'Ativo', lastAccess: '13/11/2026 · 17:30' },
-	{ id: 4, name: 'Connect Ylon', fullName: 'Connect Ylon', email: sharedDemoEmail, username: 'usuario999004', role: 'Aux. Técnico', status: 'Ativo', lastAccess: '13/11/2026 · 16:48' },
-	{ id: 5, name: 'Connect Ylon', fullName: 'Connect Ylon', email: sharedDemoEmail, username: 'usuario999005', role: 'Estoquista', status: 'Inativo', lastAccess: '06/11/2026 · 10:12' },
-	{ id: 6, name: 'Connect Ylon', fullName: 'Connect Ylon', email: sharedDemoEmail, username: 'usuario999006', role: 'CEO', status: 'Ativo', lastAccess: '13/11/2026 · 14:20' },
-	{ id: 7, name: 'Connect Ylon', fullName: 'Connect Ylon', email: sharedDemoEmail, username: 'usuario999007', role: 'Gerente', status: 'Ativo', lastAccess: '12/11/2026 · 11:05' }
-];
+(() => {
+	const session = window.connectYlonAuth.requireRole(['GERENCIA']);
+	if (!session) return;
 
-const usersBody = document.querySelector('#users-body');
-const usersTotal = document.querySelector('#users-total');
-const usersEmpty = document.querySelector('#users-empty');
-const editorDialog = document.querySelector('#user-editor-dialog');
-const userForm = document.querySelector('#user-form');
-const nameInput = document.querySelector('#user-name');
-const emailInput = document.querySelector('#user-email');
-const usernameInput = document.querySelector('#user-username');
-const passwordField = document.querySelector('#user-password-field');
-const passwordInput = document.querySelector('#user-password');
-const roleInput = document.querySelector('#user-role');
-const formError = document.querySelector('#user-form-error');
-const editorTitle = document.querySelector('#user-editor-title');
-const securityBox = document.querySelector('#user-security-box');
-const resetMessage = document.querySelector('#user-reset-message');
-const saveUserButton = document.querySelector('#save-user-button');
-const deleteDialog = document.querySelector('#user-delete-dialog');
-const toast = document.querySelector('#users-toast');
-let editingUserId = null;
-let deletingUserId = null;
-let nextUserId = Math.max(...users.map((user) => user.id)) + 1;
-let toastTimer;
+	const api = window.connectYlonApi;
+	const ui = window.connectYlonUi;
+	const usersBody = document.querySelector('#users-body');
+	const usersEmpty = document.querySelector('#users-empty');
+	const usersMessage = document.querySelector('#users-message');
+	const userForm = document.querySelector('#user-form');
+	const editorDialog = document.querySelector('#user-editor-dialog');
+	const deleteDialog = document.querySelector('#user-delete-dialog');
+	const devicesBody = document.querySelector('#devices-body');
+	const devicesEmpty = document.querySelector('#devices-empty');
+	let usersOnPage = [];
+	let loadedDevices = [];
+	let pendingUser = null;
+	let pendingDevice = null;
 
-function escapeHtml(value) {
-	return String(value).replace(/[&<>"']/g, (character) => ({
-		'&': '&amp;',
-		'<': '&lt;',
-		'>': '&gt;',
-		'"': '&quot;',
-		"'": '&#39;'
-	})[character]);
-}
+	document.querySelector('#users-profile').textContent = 'Connect Ylon · Gerência';
 
-function renderUsers() {
-	usersBody.innerHTML = users.map((user) => `
-		<tr>
-			<td>
-				<strong class="user-display-name">${escapeHtml(user.name)}</strong>
-				<span class="user-display-username">${escapeHtml(user.username)}</span>
-			</td>
-			<td>${escapeHtml(user.email)}</td>
-			<td>${escapeHtml(user.role)}</td>
-			<td><span class="user-status ${user.status === 'Ativo' ? 'active' : 'inactive'}">${escapeHtml(user.status)}</span></td>
-			<td class="user-last-access">${escapeHtml(user.lastAccess)}</td>
-			<td class="user-row-actions">
-				<button class="button button-edit" type="button" data-action="edit" data-id="${user.id}">Editar</button>
-				<button class="button button-delete" type="button" data-action="delete" data-id="${user.id}">Excluir</button>
-			</td>
-		</tr>
-	`).join('');
-	usersEmpty.hidden = users.length > 0;
-	usersBody.hidden = users.length === 0;
-	usersTotal.textContent = `${users.length} ${users.length === 1 ? 'usuário no total' : 'usuários no total'}`;
-}
+	function renderUsers(users) {
+		usersEmpty.textContent = 'Nenhum usuário cadastrado.';
+		usersBody.innerHTML = users.map((user) => `
+			<tr>
+				<td><strong class="user-display-name">${ui.escapeHtml(user.nome)}</strong></td>
+				<td>${ui.escapeHtml(user.email)}</td>
+				<td>${user.perfil === 'GERENCIA' ? 'Gerência' : 'Técnico'}</td>
+				<td><span class="user-status ${user.ativo ? 'active' : 'inactive'}">${user.ativo ? 'Ativo' : 'Inativo'}</span></td>
+				<td class="user-last-access">${user.ultimo_acesso ? ui.escapeHtml(ui.formatDate(user.ultimo_acesso, true)) : '—'}</td>
+				<td class="user-row-actions">
+					<button class="button button-edit" type="button" data-user-action="edit" data-id="${Number(user.id)}">Editar</button>
+					<button class="button button-delete" type="button" data-user-action="toggle" data-id="${Number(user.id)}">${user.ativo ? 'Desativar' : 'Ativar'}</button>
+				</td>
+			</tr>
+		`).join('');
+		usersBody.hidden = users.length === 0;
+		usersEmpty.hidden = users.length > 0;
+		document.querySelector('#users-total').textContent = `${users.length} ${users.length === 1 ? 'usuário carregado' : 'usuários carregados'}`;
+	}
 
-function showToast(message) {
-	toast.textContent = message;
-	toast.classList.add('visible');
-	window.clearTimeout(toastTimer);
-	toastTimer = window.setTimeout(() => toast.classList.remove('visible'), 3500);
-}
+	const usersPager = window.connectYlonScroll.mount({
+		body: usersBody, label: 'Usuários cadastrados', size: 100,
+		fetchPage: (page, size) => api.get(`/usuarios?page=${page}&size=${size}`),
+		onReset() { usersOnPage = []; renderUsers(usersOnPage); },
+		onPage(rows) {
+			usersOnPage = window.connectYlonScroll.mergeById(usersOnPage, rows);
+			renderUsers(usersOnPage);
+		},
+		errorMessage: ui.errorMessage
+	});
+	function loadUsers() { return usersPager.reset(); }
 
-function getDisplayName(fullName) {
-	const parts = fullName.split(/\s+/);
-	return parts.length > 2 ? `${parts[0]} ${parts[parts.length - 1]}` : fullName;
-}
+	function renderDevices(devices) {
+		devicesEmpty.textContent = 'Nenhum dispositivo registrado.';
+		devicesBody.innerHTML = devices.map((device) => `
+			<tr>
+				<td>${ui.escapeHtml(device.identificador)}</td>
+				<td>${Number(device.usuario_id)}</td>
+				<td>${ui.escapeHtml(ui.formatDate(device.ultimo_acesso, true))}</td>
+				<td>${Number(device.ultima_revisao || 0)}</td>
+				<td><span class="user-status ${device.ativo ? 'active' : 'inactive'}">${device.ativo ? 'Ativo' : 'Bloqueado'}</span></td>
+				<td class="user-row-actions">
+					<button class="button button-delete" type="button" data-device-action="toggle" data-id="${Number(device.id)}">${device.ativo ? 'Bloquear' : 'Restaurar'}</button>
+				</td>
+			</tr>
+		`).join('');
+		devicesBody.hidden = devices.length === 0;
+		devicesEmpty.hidden = devices.length > 0;
+		document.querySelector('#devices-total').textContent = `${devices.length} ${devices.length === 1 ? 'dispositivo' : 'dispositivos'}`;
+	}
 
-function openEditor(user) {
-	editingUserId = user ? user.id : null;
-	editorTitle.textContent = user ? 'Editar usuário' : 'Novo usuário';
-	nameInput.value = user ? user.fullName : '';
-	emailInput.value = user ? user.email : '';
-	usernameInput.value = user ? user.username : '';
-	passwordInput.value = '';
-	passwordField.hidden = Boolean(user);
-	roleInput.value = user ? user.role : 'Técnico';
-	securityBox.hidden = !user;
-	resetMessage.hidden = true;
-	saveUserButton.textContent = user ? 'Salvar alterações' : 'Criar usuário';
-	formError.hidden = true;
-	editorDialog.showModal();
-}
-
-function closeEditor() {
-	editorDialog.close();
-	passwordInput.value = '';
-}
-
-function validateUser() {
-	const name = nameInput.value.trim();
-	const email = emailInput.value.trim();
-	const username = usernameInput.value.trim();
-	let message = '';
-
-	if (!name || !email || !username || (editingUserId === null && !passwordInput.value)) {
-		message = 'Preencha todos os campos obrigatórios.';
-	} else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-		message = 'Informe um endereço de e-mail válido.';
-	} else {
-		const normalizedEmail = email.toLowerCase();
-		const normalizedUsername = username.toLowerCase();
-		const duplicateUsername = users.some((user) => user.id !== editingUserId
-			&& user.username.toLowerCase() === normalizedUsername);
-		const duplicateEmail = users.some((user) => user.id !== editingUserId
-			&& user.email.toLowerCase() === normalizedEmail);
-		const keepsSharedDemoEmail = editingUserId !== null
-			&& normalizedEmail === sharedDemoEmail
-			&& users.some((user) => user.id === editingUserId
-				&& user.email.toLowerCase() === normalizedEmail);
-		if (duplicateUsername || (duplicateEmail && !keepsSharedDemoEmail)) {
-			message = 'Este e-mail ou nome de usuário já está cadastrado.';
+	async function loadDevices() {
+		devicesBody.innerHTML = '<tr><td colspan="6">Carregando dispositivos...</td></tr>';
+		devicesBody.hidden = false;
+		try {
+			const devices = await api.get('/dispositivos');
+			loadedDevices = devices;
+			renderDevices(devices);
+		} catch (error) {
+			loadedDevices = [];
+			devicesBody.replaceChildren();
+			devicesEmpty.hidden = false;
+			devicesEmpty.textContent = ui.errorMessage(error);
+			document.querySelector('#devices-total').textContent = '';
 		}
 	}
 
-	formError.textContent = message;
-	formError.hidden = !message;
-	return !message;
-}
-
-usersBody.addEventListener('click', (event) => {
-	const button = event.target.closest('[data-action]');
-	if (!button) return;
-	const user = users.find((item) => item.id === Number(button.dataset.id));
-	if (!user) return;
-
-	if (button.dataset.action === 'edit') {
-		openEditor(user);
-		return;
+	function openEditor(user = null) {
+		const editing = Boolean(user);
+		document.querySelector('#user-editor-title').textContent = editing ? 'Editar usuário' : 'Criar usuário';
+		document.querySelector('#user-name').value = user?.nome || '';
+		document.querySelector('#user-email').value = user?.email || '';
+		document.querySelector('#user-email').readOnly = editing;
+		document.querySelector('#user-email-note').hidden = !editing;
+		document.querySelector('#user-password').required = !editing;
+		document.querySelector('#user-password').value = '';
+		document.querySelector('#user-password').type = 'password';
+		document.querySelector('#user-password').placeholder = editing ? 'Digite a nova senha' : '';
+		document.querySelector('#user-password-label').textContent = editing ? 'Senha' : 'Senha *';
+		document.querySelector('#user-password-help').textContent = editing
+			? 'Opcional. Deixe em branco para manter a senha atual; uma nova senha revoga as sessões ativas.'
+			: 'Mínimo de 12 caracteres.';
+		document.querySelector('#toggle-user-password').textContent = 'Mostrar';
+		document.querySelector('#toggle-user-password').setAttribute('aria-pressed', 'false');
+		document.querySelector('#user-role').value = user?.perfil || 'TECNICO';
+		document.querySelector('#user-active').value = String(user?.ativo ?? true);
+		document.querySelector('#user-active').disabled = !editing;
+		ui.setMessage(document.querySelector('#user-form-error'), '');
+		userForm.dataset.userId = editing ? String(user.id) : '';
+		document.querySelector('#save-user-button').textContent = editing ? 'Salvar alterações' : 'Criar usuário';
+		editorDialog.showModal();
 	}
 
-	deletingUserId = user.id;
-	document.querySelector('#delete-user-name').textContent = user.name;
-	document.querySelector('#delete-user-email').textContent = user.email;
-	deleteDialog.showModal();
-});
-
-document.querySelector('#new-user').addEventListener('click', () => openEditor(null));
-document.querySelector('#close-user-editor').addEventListener('click', closeEditor);
-document.querySelector('#cancel-user-edit').addEventListener('click', closeEditor);
-editorDialog.addEventListener('click', (event) => {
-	if (event.target === editorDialog) closeEditor();
-});
-editorDialog.addEventListener('close', () => {
-	passwordInput.value = '';
-});
-
-userForm.addEventListener('submit', (event) => {
-	event.preventDefault();
-	if (!validateUser()) return;
-
-	const fullName = nameInput.value.trim();
-	const existingUser = users.find((user) => user.id === editingUserId);
-	const formValues = {
-		fullName,
-		name: existingUser && existingUser.fullName === fullName ? existingUser.name : getDisplayName(fullName),
-		email: emailInput.value.trim(),
-		username: usernameInput.value.trim(),
-		role: roleInput.value
-	};
-	if (editingUserId === null) {
-		users.push({ id: nextUserId++, ...formValues, status: 'Ativo', lastAccess: 'Nunca acessou' });
-		closeEditor();
-		renderUsers();
-		showToast('Usuário criado na demonstração.');
-		return;
+	function closeEditor() {
+		editorDialog.close();
+		userForm.reset();
+		delete userForm.dataset.userId;
+		document.querySelector('#user-password').value = '';
+		document.querySelector('#user-password').type = 'password';
 	}
 
-	if (!existingUser) return;
-	Object.assign(existingUser, formValues);
-	closeEditor();
-	renderUsers();
-	showToast('Alterações salvas na demonstração.');
-});
+	async function saveUser(event) {
+		event.preventDefault();
+		if (!userForm.reportValidity()) return;
 
-document.querySelector('#reset-user-password').addEventListener('click', () => {
-	const user = users.find((item) => item.id === editingUserId);
-	if (!user) return;
-	resetMessage.textContent = `Solicitação de redefinição enviada para ${user.email} (demonstração).`;
-	resetMessage.hidden = false;
-});
+		const userId = userForm.dataset.userId;
+		const body = {
+			nome: document.querySelector('#user-name').value.trim(),
+			email: document.querySelector('#user-email').value.trim(),
+			perfil: document.querySelector('#user-role').value
+		};
+		const password = document.querySelector('#user-password').value;
+		const button = document.querySelector('#save-user-button');
+		if (!body.nome || (!userId && !password)) {
+			ui.setMessage(document.querySelector('#user-form-error'), 'Preencha todos os campos obrigatórios.');
+			return;
+		}
+		if (password && password.length < 12) {
+			ui.setMessage(document.querySelector('#user-form-error'), 'A senha deve conter ao menos 12 caracteres.');
+			return;
+		}
+		if (password && new TextEncoder().encode(password).length > 72) {
+			ui.setMessage(document.querySelector('#user-form-error'), 'A senha excede o limite aceito pelo servidor.');
+			return;
+		}
+		const passwordChanged = Boolean(userId && password.trim());
+		ui.setBusy(button, true, 'Salvando...');
+		try {
+			if (userId) {
+				const changes = { nome: body.nome, perfil: body.perfil };
+				const original = usersOnPage.find(user => Number(user.id) === Number(userId));
+				const desiredStatus = document.querySelector('#user-active').value === 'true';
+				if (original && original.ativo !== desiredStatus) changes.ativo = desiredStatus;
+				if (password.trim()) changes.senha = password;
+				await api.patch(`/usuarios/${Number(userId)}`, changes);
+			} else {
+				await api.post('/usuarios', { ...body, senha: password });
+			}
+			closeEditor();
+			const message = userId
+				? passwordChanged
+					? 'Usuário atualizado; a nova senha foi definida e as sessões ativas foram revogadas.'
+					: 'Usuário atualizado.'
+				: 'Usuário cadastrado.';
+			ui.setMessage(usersMessage, message, 'success');
+			await loadUsers();
+		} catch (error) {
+			ui.setMessage(document.querySelector('#user-form-error'), ui.errorMessage(error));
+		} finally {
+			ui.setBusy(button, false);
+		}
+	}
 
-document.querySelector('#cancel-user-delete').addEventListener('click', () => deleteDialog.close());
-document.querySelector('#confirm-user-delete').addEventListener('click', () => {
-	const userIndex = users.findIndex((item) => item.id === deletingUserId);
-	if (userIndex === -1) return;
-	const [deletedUser] = users.splice(userIndex, 1);
-	deleteDialog.close();
-	renderUsers();
-	showToast(`Usuário ${deletedUser.name} excluído da demonstração.`);
-	deletingUserId = null;
-});
+	async function toggleUser() {
+		if (!pendingUser) return;
+		const button = document.querySelector('#confirm-user-delete');
+		ui.setBusy(button, true, 'Atualizando...');
+		try {
+			await api.patch(`/usuarios/${pendingUser.id}`, { ativo: !pendingUser.ativo });
+			deleteDialog.close();
+			ui.setMessage(usersMessage, pendingUser.ativo ? 'Usuário desativado; sessões revogadas pelo servidor.' : 'Usuário ativado.');
+			pendingUser = null;
+			await loadUsers();
+		} catch (error) {
+			ui.setMessage(usersMessage, ui.errorMessage(error));
+		} finally {
+			ui.setBusy(button, false);
+		}
+	}
 
-deleteDialog.addEventListener('click', (event) => {
-	if (event.target === deleteDialog) deleteDialog.close();
-});
+	async function toggleDevice() {
+		if (!pendingDevice) return;
+		const button = document.querySelector('#confirm-user-delete');
+		ui.setBusy(button, true, 'Atualizando...');
+		try {
+			await api.patch(`/dispositivos/${pendingDevice.id}`, { ativo: !pendingDevice.ativo });
+			deleteDialog.close();
+			ui.setMessage(usersMessage, pendingDevice.ativo ? 'Dispositivo bloqueado.' : 'Dispositivo restaurado.');
+			pendingDevice = null;
+			await loadDevices();
+		} catch (error) {
+			ui.setMessage(usersMessage, ui.errorMessage(error));
+		} finally {
+			ui.setBusy(button, false);
+		}
+	}
 
-renderUsers();
+	usersBody.addEventListener('click', (event) => {
+		const button = event.target.closest('[data-user-action]');
+		if (!button) return;
+		void (async () => {
+			try {
+				const user = usersOnPage.find((item) => item.id === Number(button.dataset.id));
+				if (!user) {
+					ui.setMessage(usersMessage, 'O usuário não está mais disponível nesta página.');
+					return;
+				}
+				if (button.dataset.userAction === 'edit') {
+					openEditor(user);
+					return;
+				}
+				pendingUser = user;
+				document.querySelector('#delete-user-title').textContent = user.ativo ? 'Desativar usuário?' : 'Ativar usuário?';
+				document.querySelector('#delete-user-name').textContent = user.nome;
+				document.querySelector('#delete-user-email').textContent = user.email;
+				document.querySelector('.delete-user-heading p').textContent = user.ativo
+					? 'O acesso será bloqueado e as sessões ativas serão revogadas.'
+					: 'O usuário poderá entrar novamente com as credenciais atuais.';
+				document.querySelector('#user-confirm-note').textContent = user.ativo
+					? 'Os cadastros associados ao usuário serão preservados.'
+					: 'A alteração se aplica somente ao acesso do usuário.';
+				document.querySelector('#confirm-user-delete').textContent = user.ativo ? 'Desativar usuário' : 'Ativar usuário';
+				deleteDialog.showModal();
+			} catch (error) {
+				ui.setMessage(usersMessage, ui.errorMessage(error));
+			}
+		})();
+	});
+
+	devicesBody.addEventListener('click', (event) => {
+		const button = event.target.closest('[data-device-action]');
+		if (!button) return;
+		void (async () => {
+			try {
+				const device = loadedDevices.find((item) => item.id === Number(button.dataset.id));
+				if (!device) {
+					ui.setMessage(usersMessage, 'O dispositivo não está mais disponível.');
+					return;
+				}
+				pendingDevice = device;
+				document.querySelector('#delete-user-title').textContent = device.ativo ? 'Bloquear dispositivo?' : 'Restaurar dispositivo?';
+				document.querySelector('#delete-user-name').textContent = device.identificador;
+				document.querySelector('#delete-user-email').textContent = `Usuário ID ${device.usuario_id}`;
+				document.querySelector('.delete-user-heading p').textContent = device.ativo
+					? 'O acesso do dispositivo será bloqueado e as sessões do usuário associado serão revogadas.'
+					: 'O dispositivo poderá sincronizar novamente após a restauração.';
+				document.querySelector('#user-confirm-note').textContent = 'A alteração será aplicada ao dispositivo selecionado.';
+				document.querySelector('#confirm-user-delete').textContent = device.ativo ? 'Bloquear dispositivo' : 'Restaurar dispositivo';
+				deleteDialog.showModal();
+			} catch (error) {
+				ui.setMessage(usersMessage, ui.errorMessage(error));
+			}
+		})();
+	});
+
+	userForm.addEventListener('submit', (event) => void saveUser(event));
+	document.querySelector('#new-user').addEventListener('click', () => openEditor());
+	document.querySelector('#close-user-editor').addEventListener('click', closeEditor);
+	document.querySelector('#cancel-user-edit').addEventListener('click', closeEditor);
+	document.querySelector('#cancel-user-delete').addEventListener('click', () => {
+		pendingUser = null;
+		pendingDevice = null;
+		deleteDialog.close();
+	});
+	document.querySelector('#confirm-user-delete').addEventListener('click', () => {
+		if (pendingUser) void toggleUser();
+		else if (pendingDevice) void toggleDevice();
+	});
+	document.querySelector('#toggle-user-password').addEventListener('click', (event) => {
+		const input = document.querySelector('#user-password');
+		const visible = input.type === 'text';
+		input.type = visible ? 'password' : 'text';
+		event.currentTarget.textContent = visible ? 'Mostrar' : 'Ocultar';
+		event.currentTarget.setAttribute('aria-pressed', String(!visible));
+	});
+	document.querySelector('#devices-refresh')?.addEventListener('click', () => void loadDevices());
+	deleteDialog.addEventListener('click', (event) => {
+		if (event.target === deleteDialog) {
+			pendingUser = null;
+			pendingDevice = null;
+			deleteDialog.close();
+		}
+	});
+
+	void loadUsers();
+	void loadDevices();
+})();

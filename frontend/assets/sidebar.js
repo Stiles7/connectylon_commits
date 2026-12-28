@@ -2,19 +2,21 @@ class ConnectYlonSidebar extends HTMLElement {
 	connectedCallback() {
 		// Define os caminhos e destaca a página atual.
 		const base = this.getAttribute('base') || './';
-		const currentPage = window.location.pathname.split('/').pop() || 'index.html';
+		const page = window.location.pathname.split('/').pop() || 'index.html';
+		const currentPage = page === 'dados-cliente.html' ? (new URLSearchParams(location.search).get('origem') === 'gerencia' ? 'gerencia.html' : 'cliente.html') : page;
 
 		this.attachShadow({ mode: 'open' });
 		this.shadowRoot.innerHTML = `
 			<style>
 				:host {
-					--sidebar-width: 205px;
+					--sidebar-width: 240px;
 					--navy: #20293a;
 					--navy-light: #293448;
 					--accent: #3D86FF;
 				}
 
 				* { box-sizing: border-box; }
+				[hidden] { display: none !important; }
 
 				button, a { font-family: "DM Sans", sans-serif; }
 
@@ -29,16 +31,16 @@ class ConnectYlonSidebar extends HTMLElement {
 					width: var(--sidebar-width);
 					height: 100vh;
 					flex-direction: column;
-					padding: 28px 18px 18px;
+					padding: 24px 12px 18px;
 					color: #fff;
 					background: var(--navy);
-					box-shadow: 8px 0 30px rgb(27 35 49 / 8%);
+					box-shadow: none;
 				}
 
 				.brand {
 					display: flex;
 					align-items: center;
-					margin: 0 0 38px;
+					margin: 0 12px 35px;
 					color: #fff;
 					text-decoration: none;
 				}
@@ -53,22 +55,30 @@ class ConnectYlonSidebar extends HTMLElement {
 				.nav-menu {
 					display: flex;
 					flex-direction: column;
-					gap: 6px;
+					gap: 8px;
 				}
 
 				.nav-item {
 					position: relative;
 					display: flex;
-					min-height: 44px;
+					min-height: 40px;
 					align-items: center;
 					gap: 13px;
-					padding: 0 13px;
-					border-radius: 10px;
+					padding: 0 20px;
+					border-radius: 6px;
 					color: #adb5c3;
-					font-size: 13px;
+					font-size: 14px;
 					font-weight: 500;
 					text-decoration: none;
 					transition: 180ms ease;
+				}
+
+				button.nav-item {
+					width: 100%;
+					border: 0;
+					background: transparent;
+					text-align: left;
+					cursor: pointer;
 				}
 
 				.nav-item:hover {
@@ -81,15 +91,6 @@ class ConnectYlonSidebar extends HTMLElement {
 					background: var(--navy-light);
 				}
 
-				.nav-item.active::before {
-					position: absolute;
-					left: -18px;
-					width: 4px;
-					height: 26px;
-					border-radius: 0 4px 4px 0;
-					background: var(--accent);
-					content: "";
-				}
 
 				.sidebar-footer {
 					margin-top: auto;
@@ -173,15 +174,15 @@ class ConnectYlonSidebar extends HTMLElement {
 				</a>
 
 				<nav class="nav-menu">
-					<a class="nav-item" data-page="index.html" href="${base}index.html"><span>Dashboard</span></a>
+					<a class="nav-item" data-page="index.html" data-gerencia-only href="${base}index.html"><span>Dashboard</span></a>
 					<a class="nav-item" data-page="cliente.html" href="${base}pages/cliente.html"><span>Clientes</span></a>
-					<a class="nav-item" data-page="gerencia.html" href="${base}pages/gerencia.html"><span>Gerenciar cadastros</span></a>
-					<a class="nav-item" data-page="auditoria.html" href="${base}pages/auditoria.html"><span>Auditoria</span></a>
-					<a class="nav-item" data-page="usuario.html" href="${base}pages/usuario.html"><span>Usuários do app</span></a>
+					<a class="nav-item" data-page="gerencia.html" data-gerencia-only href="${base}pages/gerencia.html"><span>Gerenciar cadastros</span></a>
+					<a class="nav-item" data-page="auditoria.html" data-gerencia-only href="${base}pages/auditoria.html"><span>Auditoria</span></a>
+					<a class="nav-item" data-page="usuario.html" data-gerencia-only href="${base}pages/usuario.html"><span>Usuários do app</span></a>
 				</nav>
 
 				<div class="sidebar-footer">
-					<a class="nav-item" href="${base}pages/login.html"><span>Sair</span></a>
+					<button class="nav-item" id="sidebar-logout" type="button"><span>Sair</span></button>
 				</div>
 			</aside>
 		`;
@@ -189,6 +190,10 @@ class ConnectYlonSidebar extends HTMLElement {
 		const sidebar = this.shadowRoot.querySelector('.sidebar');
 		const toggle = this.shadowRoot.querySelector('.menu-toggle');
 		const overlay = this.shadowRoot.querySelector('.overlay');
+		const session = window.connectYlonAuth.getSession();
+		this.shadowRoot.querySelectorAll('[data-gerencia-only]').forEach((item) => {
+			item.hidden = !session || session.perfil !== 'GERENCIA';
+		});
 
 		this.shadowRoot.querySelectorAll('.nav-item[data-page]').forEach((item) => {
 			item.classList.toggle('active', item.dataset.page === currentPage);
@@ -207,6 +212,17 @@ class ConnectYlonSidebar extends HTMLElement {
 		overlay.addEventListener('click', () => setMenu(false));
 		this.shadowRoot.querySelectorAll('.nav-item').forEach((item) => {
 			item.addEventListener('click', () => setMenu(false));
+		});
+		this.shadowRoot.querySelector('#sidebar-logout').addEventListener('click', async () => {
+			const logoutButton = this.shadowRoot.querySelector('#sidebar-logout');
+			logoutButton.disabled = true;
+			try {
+				await window.connectYlonAuth.logout();
+				window.location.assign(`${base}pages/login.html`);
+			} catch (error) {
+				window.alert(window.connectYlonUi.errorMessage(error));
+				window.location.assign(`${base}pages/login.html`);
+			}
 		});
 	}
 }

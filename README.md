@@ -1,129 +1,93 @@
 # Connect Ylon
 
-Protótipo de uma aplicação web responsiva para consulta técnica e gerenciamento de clientes, equipamentos e usuários da Connect Ylon. A interface inclui um painel administrativo e uma experiência de consulta voltada para técnicos.
+Sistema web para gerenciamento de clientes, equipamentos, usuários e importações Moni, com uma interface de consulta para técnicos. O frontend usa HTML, CSS e JavaScript puro e consome a API Spring Boot descrita em [backend/demo/API.md](./backend/demo/API.md).
 
-> **Estado atual:** o projeto é somente front-end estático. As telas usam dados demonstrativos no próprio JavaScript; não há API, banco de dados ou autenticação real. Alterações feitas na interface não são persistidas após recarregar a página.
+## Pré-requisitos
 
-## Funcionalidades demonstrativas
+- JDK 27 para iniciar o backend; as versões do projeto estão fixadas no Maven Wrapper e no `pom.xml`.
+- Python instalado (`py`) ou uma extensão de servidor estático do VS Code para servir o frontend.
+- PostgreSQL de desenvolvimento somente para executar o backend local. Testes de integração automatizados usam o PostgreSQL temporário do Testcontainers; não configure o banco de desenvolvimento para os testes.
+- Docker Engine ativo para os testes integrados.
 
-- **Dashboard:** indicadores e histórico de importações.
-- **Clientes:** busca, filtros por situação e visualização/edição dos dados de equipamentos.
-- **Gerenciar cadastros:** tabela de clientes, edição e exclusão demonstrativas, seleção de arquivo `.txt` e relatório de erros de exemplo.
-- **Auditoria:** filtros, paginação e detalhes de atividades fictícias.
-- **Usuários do app:** criação, edição, exclusão e solicitação de redefinição de senha em memória.
-- **App técnico:** demonstração de busca de clientes, consulta de equipamentos, cópia de dados e telas offline/online.
-- **PWA:** manifesto e service worker para instalação e cache de recursos do app shell.
+## Iniciar localmente
 
-## Como executar
+### Backend
 
-Não é necessário instalar dependências nem compilar o projeto. Como o service worker requer uma origem segura, abra o projeto em `localhost` ou em um servidor HTTPS; abrir os arquivos diretamente com `file://` não é recomendado.
+Configure as variáveis de ambiente conforme [backend/demo/README.md](./backend/demo/README.md). Não use credenciais ou chaves de produção em desenvolvimento. Na pasta `backend/demo`, inicie:
 
-1. Abra a pasta do projeto no VS Code.
-2. Inicie um servidor estático, por exemplo, com a extensão **Live Server**, ou pelo PowerShell na pasta do projeto:
+```powershell
+.\mvnw.cmd spring-boot:run
+```
 
-   ```powershell
-   py -m http.server 8000
-   ```
+O backend local usa a porta `8080` por padrão. O usuário inicial deve ser criado pelo mecanismo de provisionamento descrito no README do backend; não há cadastro público de empresas.
 
-3. Acesse `http://localhost:8000/` no navegador.
+### Frontend
 
-O Google Fonts é carregado pela internet. Sem conexão, a fonte poderá ser substituída pela fonte alternativa do navegador.
+Na raiz do repositório, inicie um servidor estático:
 
-## Estrutura e arquivos
+```powershell
+py -m http.server 5500
+```
 
-### Raiz
+Abra `http://localhost:5500/frontend/pages/login.html` para a gerência ou `http://localhost:5500/frontend/pages/tecnico.html` para a interface técnica. Após autenticação, o dashboard fica em `http://localhost:5500/frontend/index.html`.
 
-| Arquivo | Descrição |
+O CORS padrão do backend aceita `http://localhost:5500` e `http://127.0.0.1:5500`. Para outra origem, configure `CORS_ORIGINS` no backend com a origem exata do servidor frontend. Não use `file://`.
+
+## URL da API
+
+A configuração central está em [frontend/assets/api-config.js](./frontend/assets/api-config.js). O padrão é `http://localhost:8080/api/v1`. Para outro ambiente, defina `window.CONNECT_YLON_API_URL` antes de carregar `api-config.js` ou ajuste o valor padrão nesse arquivo. Use HTTPS fora do ambiente local e não inclua usuário, senha ou token na URL.
+
+## Integração e autenticação
+
+- [frontend/assets/api.js](./frontend/assets/api.js) centraliza as chamadas HTTP, Bearer, erros por status e renovação após 401. Requisições usam `cache: no-store` e não enviam cookies.
+- [frontend/assets/auth.js](./frontend/assets/auth.js) integra login, logout, renovação de sessão e restrição visual por perfil. Os tokens ficam em `sessionStorage` (escopo da aba) e não em `localStorage`; ainda são acessíveis a JavaScript e não protegem contra XSS. A autorização efetiva permanece no backend.
+- [frontend/assets/ui.js](./frontend/assets/ui.js) centraliza mensagens genéricas, escape de HTML, datas e estado de carregamento.
+- A autenticação usa CNPJ, e-mail e senha, conforme o contrato atual. Os perfis reconhecidos são `GERENCIA` e `TECNICO`.
+- As credenciais de equipamentos são mascaradas por padrão nas telas que as exibem. Elas podem permanecer temporariamente na memória da página durante a consulta, mas não são gravadas em armazenamento do navegador nem registradas em logs.
+
+## Telas integradas
+
+| Tela | Fluxos e endpoints principais |
 | --- | --- |
-| `index.html` | Dashboard administrativo, com indicadores e uma tabela estática de importações recentes. |
-| `manifest.webmanifest` | Metadados do PWA: nome, ícone, cores, modo de exibição e página inicial do app técnico. |
-| `service-worker.js` | Pré-cache do app shell, limpeza de caches antigos e resposta a requisições GET da mesma origem. |
-| `README.md` | Documentação do projeto, da estrutura e de como executar o protótipo. |
+| Login | `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` |
+| Dashboard | `GET /dashboard`, `GET /importacoes` |
+| Clientes | `GET /clientes`, `GET /clientes/{id}`, CRUD lógico de clientes e equipamentos |
+| Gerenciar cadastros | Prévia multipart, correções, seleção individual, confirmação/cancelamento e histórico de importações |
+| Usuários | Listagem paginada, cadastro, edição de nome/perfil, ativação/desativação, redefinição administrativa e dispositivos |
+| Auditoria | `GET /auditoria`, com filtros locais limitados à página obtida do backend |
+| App técnico | Busca online, detalhe sob demanda e consulta de revisão/status |
 
-### `pages/`
+Perfis, parâmetros, corpos, respostas, status e erros estão documentados em [API.md](./backend/demo/API.md). A empresa é sempre determinada pela sessão autenticada; a interface não envia um identificador de empresa para selecionar outro tenant.
 
-| Arquivo | Descrição |
-| --- | --- |
-| `login.html` | Tela de entrada da gerência; a autenticação e a recuperação de senha ainda não estão conectadas a um serviço. |
-| `cliente.html` | Lista e resumo de clientes, com pesquisa, filtros e diálogo de consulta/edição. |
-| `gerencia.html` | Gerenciamento demonstrativo de cadastros, incluindo seleção de arquivo, prévia estática de importação e edição de clientes. |
-| `auditoria.html` | Consulta de atividades demonstrativas, com filtros por período, usuário e tipo de ação, além de paginação e detalhes. |
-| `usuario.html` | Administração demonstrativa de usuários do aplicativo, com formulários para criar, editar e excluir. |
-| `tecnico.html` | Interface do app técnico: entrada demonstrativa, busca, lista de resultados e consulta de dados de equipamentos. |
+## PWA, cache e dados offline
 
-### `assets/`
+O manifesto e o Service Worker mantêm o app shell estático. O Service Worker não armazena respostas da API, dados de clientes, credenciais ou tokens. Nesta etapa não há IndexedDB, snapshot offline nem sincronização em segundo plano. A interface técnica consulta clientes online sob demanda; sem conexão, os dados não ficam disponíveis. O endpoint de snapshot não é chamado pelo frontend porque retorna os dados de todos os equipamentos da empresa.
 
-| Arquivo | Descrição |
-| --- | --- |
-| `technician-app.css` | Estilos da interface dedicada ao aplicativo técnico. |
-| `sidebar.js` | Componente de navegação lateral compartilhado nas páginas administrativas, com estado ativo e menu móvel. |
-| `client-data.js` | Dados fictícios de clientes e equipamentos usados pelas telas de clientes e técnicos. |
-| `clients-page.js` | Busca, filtros, indicadores, visualização e edição demonstrativa na página de clientes. |
-| `manage-clients.js` | Tabela e edição de cadastros, validações demonstrativas, seleção de arquivo e ações de importação. |
-| `users-page.js` | Renderização e operações demonstrativas de criação, edição, exclusão e redefinição de senha de usuários. |
-| `audit-page.js` | Filtros, paginação e visualização dos registros fictícios de auditoria. |
-| `login.js` | Validação básica dos campos e controle de exibição da senha na tela de login da gerência. |
-| `technician-app.js` | Busca, navegação entre telas, detalhes de equipamentos e estado de conexão do app técnico. |
-| `pwa.js` | Registra o service worker no navegador quando esse recurso está disponível. |
-| `row-selection.js` | Controla o destaque da linha selecionada quando um diálogo está aberto. |
-| `dialog-scroll-lock.js` | Impede a rolagem da página enquanto há um diálogo aberto. |
+## Validação
 
-### `assets/css/`
+Na raiz, a sintaxe dos scripts JavaScript pode ser verificada com:
 
-Os estilos administrativos foram separados por responsabilidade. As páginas administrativas carregam os módulos na mesma ordem para preservar a cascata que existia no `style.css` original.
+```powershell
+Get-ChildItem -Path frontend\assets -Filter *.js -Recurse | ForEach-Object {
+    node --check $_.FullName
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+}
+```
 
-| Arquivo | Descrição |
-| --- | --- |
-| `base.css` | Reset, variáveis visuais, estrutura comum, cartões e campos de busca. |
-| `dashboard.css` | Tabela e indicadores do dashboard. |
-| `clients.css` | Indicadores, filtros, tabela e diálogo de clientes. |
-| `manage-clients.css` | Importação demonstrativa, tabela e edição de cadastros. |
-| `audit.css` | Filtros, tabela, paginação e detalhes da auditoria. |
-| `users.css` | Tabela, formulários e diálogos de usuários. |
-| `login.css` | Estilos da tela de login da gerência. |
+Na pasta `backend/demo`, os testes são:
 
-### `assets/img/`
+```powershell
+.\mvnw.cmd test
+.\mvnw.cmd -Pintegration-tests verify
+```
 
-| Arquivo | Descrição |
-| --- | --- |
-| `connect-ylon-app-icon.svg` | Ícone declarado no manifesto do PWA. |
-| `connect-ylon-icon.svg` | Ícone usado como favicon nas páginas. |
-| `connect-ylon-icon-dark.svg` | Variante escura do símbolo da marca. |
-| `connect-ylon-horizontal-dark.svg` | Logotipo horizontal usado na navegação lateral. |
-| `connect-ylon-horizontal-light.svg` | Variante clara do logotipo horizontal. |
-| `connect-ylon-horizontal-mono-navy.svg` | Variante monocromática azul-marinho do logotipo horizontal. |
-| `connect-ylon-horizontal-mono-white.svg` | Variante monocromática branca do logotipo horizontal. |
-| `connect-ylon-stacked-dark.svg` | Logotipo empilhado escuro, usado no app técnico. |
-| `connect-ylon-stacked-light.svg` | Logotipo empilhado claro, usado na tela de login. |
-| `icon-pesquisar.svg` | Ícone de pesquisa disponível entre os recursos gráficos. |
-| `camera-security.png` | Ilustração de câmera usada na interface técnica e nos equipamentos. |
-| `alarm-shield-lock.png` | Ilustração de alarme usada nos equipamentos. |
+O primeiro comando executa os testes unitários; o segundo também inicia os testes de integração no PostgreSQL temporário do Testcontainers. Para validar fluxos visuais e a comunicação real, use um ambiente local descartável com dados fictícios. Não use o banco de desenvolvimento como banco de testes.
 
-## Scripts por página
+## Limitações conhecidas
 
-Os scripts são incluídos diretamente nos arquivos HTML com `defer`, para que sejam executados após o processamento do documento.
-
-| Página | Scripts principais |
-| --- | --- |
-| `index.html` | `pwa.js`, `sidebar.js`, `row-selection.js` |
-| `pages/login.html` | `pwa.js`, `login.js` |
-| `pages/cliente.html` | `pwa.js`, `sidebar.js`, `dialog-scroll-lock.js`, `row-selection.js`, `client-data.js`, `clients-page.js` |
-| `pages/gerencia.html` | `pwa.js`, `sidebar.js`, `dialog-scroll-lock.js`, `row-selection.js`, `manage-clients.js` |
-| `pages/auditoria.html` | `pwa.js`, `sidebar.js`, `dialog-scroll-lock.js`, `row-selection.js`, `audit-page.js` |
-| `pages/usuario.html` | `pwa.js`, `sidebar.js`, `dialog-scroll-lock.js`, `row-selection.js`, `users-page.js` |
-| `pages/tecnico.html` | `pwa.js`, `client-data.js`, `technician-app.js` |
-
-As páginas administrativas carregam os sete módulos de `assets/css/` em ordem; a página técnica carrega somente `technician-app.css`.
-
-## Limitações e próximos passos
-
-- Conectar a interface a uma API e a um banco de dados para que os dados sejam reais e persistentes.
-- Implementar autenticação, sessões e permissões no servidor; a validação visual no navegador não protege páginas ou dados.
-- Implementar a leitura, validação e processamento real dos arquivos do Moni Software.
-- Carregar indicadores e atividades a partir de dados reais, removendo números e históricos fixos.
-- Definir como clientes e equipamentos serão compartilhados entre as páginas administrativas e o app técnico.
-- Adicionar testes para os fluxos de formulário, busca, importação e autenticação.
-
-## Testes
-
-O projeto ainda não possui uma suíte de testes automatizados nem scripts de build. Para verificar mudanças de JavaScript, pode-se executar `node --check` nos arquivos `.js`; isso verifica sintaxe, não o comportamento no navegador.
+- Tokens em `sessionStorage` são acessíveis a JavaScript. Uma sessão persistida em cookie `HttpOnly` exigiria mudança coordenada no contrato/backend e não foi introduzida.
+- Não existe endpoint de recuperação por e-mail; a redefinição administrativa de senha é imediata e revoga sessões.
+- A API não oferece total de registros para paginação de clientes, nomes de usuário na auditoria ou filtros server-side da auditoria. As telas mostram identificadores disponíveis e limitam filtros ao conjunto carregado.
+- A gestão de usuários não pode alterar e-mail pela API existente.
+- O gerenciamento de dispositivos existe na tela administrativa; identidade criptográfica do aparelho e proteção contra cópia do identificador continuam limitações do backend.
+- O frontend ainda não tem suíte automatizada própria. A automação de navegador/Playwright permanece para a etapa de qualidade.

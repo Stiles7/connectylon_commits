@@ -334,6 +334,84 @@ class CadastrosIT {
     }
 
     @Test
+    void deveAlterarSenhaNaEdicaoDoUsuarioPreservarCamposERevogarSessoes() throws Exception {
+        String tokenGerenteA = autenticar(empresaA, gerenteAEmail);
+        String tokenGerenteB = autenticar(empresaB, gerenteBEmail);
+        String tokenTecnico = autenticar(empresaA, tecnicoAEmail);
+        String hashAnterior = db.queryForObject(
+                "SELECT senha_hash FROM usuarios WHERE id=?",
+                String.class,
+                tecnicoAId);
+        String novaSenha = "Senha-Atualizada-Ficticia-94!";
+
+        assertEquals(404, status(executar(
+                patch("/api/v1/usuarios/" + tecnicoAId),
+                Map.of("senha", novaSenha),
+                tokenGerenteB)));
+        assertEquals(400, status(executar(
+                patch("/api/v1/usuarios/" + tecnicoAId),
+                Map.of("senha", "curta"),
+                tokenGerenteA)));
+        assertEquals(400, status(executar(
+                patch("/api/v1/usuarios/" + tecnicoAId),
+                Map.of("senha", "é".repeat(37)),
+                tokenGerenteA)));
+        assertEquals(hashAnterior, db.queryForObject(
+                "SELECT senha_hash FROM usuarios WHERE id=?",
+                String.class,
+                tecnicoAId));
+
+        assertEquals(200, status(executar(
+                patch("/api/v1/usuarios/" + tecnicoAId),
+                Map.of("senha", ""),
+                tokenGerenteA)));
+        assertEquals(hashAnterior, db.queryForObject(
+                "SELECT senha_hash FROM usuarios WHERE id=?",
+                String.class,
+                tecnicoAId));
+        assertEquals(200, status(mockMvc.perform(
+                get("/api/v1/sync/status")
+                        .header("Authorization", bearer(tokenTecnico)))
+                .andReturn()));
+
+        MvcResult alteracaoSenha = executar(
+                patch("/api/v1/usuarios/" + tecnicoAId),
+                Map.of("senha", novaSenha),
+                tokenGerenteA);
+        assertEquals(200, status(alteracaoSenha));
+        assertTrue(alteracaoSenha.getResponse().getContentAsString().isBlank());
+        assertEquals(401, status(mockMvc.perform(
+                get("/api/v1/sync/status")
+                        .header("Authorization", bearer(tokenTecnico)))
+                .andReturn()));
+        assertEquals(0L, contar("SELECT count(*) FROM sessoes WHERE usuario_id=?", tecnicoAId));
+        assertTrue(encoder.matches(
+                novaSenha,
+                db.queryForObject("SELECT senha_hash FROM usuarios WHERE id=?", String.class, tecnicoAId)));
+        assertEquals("Tecnico A ficticio", db.queryForObject(
+                "SELECT nome FROM usuarios WHERE id=?",
+                String.class,
+                tecnicoAId));
+        assertEquals("TECNICO", db.queryForObject(
+                "SELECT perfil FROM usuarios WHERE id=?",
+                String.class,
+                tecnicoAId));
+        assertEquals("ALTERAR_SENHA_USUARIO", db.queryForObject(
+                "SELECT acao FROM auditoria WHERE alvo_id=? ORDER BY id DESC LIMIT 1",
+                String.class,
+                tecnicoAId));
+
+        assertEquals(401, status(executar(
+                post("/api/v1/auth/login"),
+                Map.of("empresa", empresaA.cnpj(), "email", tecnicoAEmail, "senha", SENHA),
+                null)));
+        assertEquals(200, status(executar(
+                post("/api/v1/auth/login"),
+                Map.of("empresa", empresaA.cnpj(), "email", tecnicoAEmail, "senha", novaSenha),
+                null)));
+    }
+
+    @Test
     void dashboardDeveRetornarContagensPorTipoRevisaoEAtualizacaoDoTenantAutenticado()
             throws Exception {
         String tokenGerenteA = autenticar(empresaA, gerenteAEmail);

@@ -350,6 +350,11 @@
 	font-weight: 500;
 }
 
+.equipment-value.missing {
+	color: #8793a7;
+	font-weight: 500;
+}
+
 .equipment-edit-grid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -540,3 +545,36 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+/* Complementos funcionais: mesmas cores, tipografia e componentes originais. */
+[hidden] { display: none !important; }
+.equipment-group-title {
+	margin: 8px 0 0;
+	padding: 8px 0 5px;
+	color: #71819a;
+	font-size: 11px;
+	font-weight: 700;
+	border-bottom: 1px solid #e8ecf2;
+}
+.equipment-field { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+.equipment-field dd { justify-content: flex-end; min-width: 0; flex-wrap: wrap; gap: 6px; }
+.equipment-value { overflow-wrap: anywhere; min-width: 0; }
+.equipment-heading h2 { overflow-wrap: anywhere; }
+.equipment-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 15px; }
+.equipment-inactive-label, .equipment-sequence, .client-record-status { color: #71819a; font-size: 12px; }
+.client-record-status { margin: 0 16px 8px; }
+.client-dialog-actions { flex-wrap: wrap; }
+.client-form-field, .client-name-editor, .equipment-editor-field {
+	display: grid; gap: 5px; margin: 10px 0; font-size: 12px; color: #71819a;
+}
+.client-form-field input, .client-form-field select, .client-name-editor input, .equipment-editor-field input {
+	width: 100%; min-width: 0; border: 1px solid #dfe5ee; border-radius: 7px;
+	padding: 9px 11px; font: inherit; color: var(--ink); background: #fff;
+}
+.client-form-dialog form, .equipment-editor-dialog form { padding: 14px 16px; }
+.equipment-editor-fields { display: grid; grid-template-columns: minmax(0, 1fr); }
+.clients-pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 16px 14px; color: #8290a6; font-size: 11px; }
+.client-page-message, .dashboard-message, .audit-message, .users-page-message { color: #71819a; font-size: 12px; }
+[data-kind="error"] { color: #a92323; }
+.client-filters { flex-wrap: wrap; }
+.equipment-reveal { flex-shrink: 0; }

@@ -1,0 +1,42 @@
+.text-record-scroll{display:flex;align-items:stretch;max-width:100%;max-height:65vh;overflow:auto;background:white;border-radius:0 0 14px 14px;tab-size:4}
+.text-record-scroll pre{margin:0;white-space:pre;line-height:1.7;font:13px/1.7 ui-monospace,Consolas,"Liberation Mono",monospace;padding:12px 10px;font-variant-ligatures:none}
+.text-record-numbers{position:sticky;left:0;background:#f4f6f8;color:#718095;user-select:none;flex:none;text-align:right;border-right:1px solid #e8ecf0;min-width:42px}
+.text-record-content{flex:1;color:#182333;min-width:max-content}
+.tech-client-content.textual-client .tech-client-summary{margin-bottom:0;border-radius:16px 16px 0 0;border-bottom:0}
+.tech-client-content.textual-client .tech-equipment-list{display:block;margin-top:0;background:white;border:1px solid #e3e8ee;border-radius:0 0 16px 16px;overflow:hidden}
+.tech-client-content.textual-client .text-record-scroll{max-height:none}
+.tech-client-content.textual-client .text-record-scroll pre{font-size:11px;padding:10px 7px}
+.tech-client-content.textual-client .text-record-numbers{min-width:30px}
+.textual-panel{background:white;border:1px solid var(--line);border-radius:14px;margin-top:24px;overflow:hidden}
+.textual-panel-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;padding:20px;border-bottom:1px solid var(--line)}
+.textual-panel-header h2{font-size:20px;margin:0 0 4px}
+.textual-panel-header p{color:#718095;margin:0}
+.textual-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.textual-meta{display:flex;justify-content:space-between;background:#f4f6f8;color:#637083;font-size:12px;padding:10px 18px;border-bottom:1px solid var(--line)}
+.textual-editor{display:flex;flex-direction:column;gap:12px;padding:20px}
+.textual-editor input,.textual-editor textarea,.textual-history select{width:100%;border:1px solid var(--line);border-radius:8px;padding:12px;color:#182333;background:white}
+.textual-editor textarea{min-height:330px;white-space:pre;overflow:auto;font:13px/1.7 ui-monospace,Consolas,monospace;tab-size:4;resize:vertical}
+.textual-note,.textual-history{padding:15px 20px;border:1px solid var(--line);border-radius:10px;background:white;margin-top:16px;color:#637083;font-size:13px}
+.textual-history select{margin:10px 0}
+.textual-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 0}
+.textual-compare pre{font:12px/1.6 ui-monospace,Consolas,monospace;white-space:pre;overflow:auto;max-height:260px;padding:10px;background:#f4f6f8;border-radius:8px;margin:4px 0}
+@media(max-width:900px){.textual-compare{grid-template-columns:1fr}}
+
+/* V5.1 — ações e estados seguem o padrão do painel administrativo. */
+.text-back{display:inline-flex;align-items:center;min-height:40px;padding:0 10px;text-decoration:none;color:#2864ed;font-weight:700;font-size:14px;white-space:nowrap}
+.text-back:hover{text-decoration:underline}
+.textual-panel-header .text-status{display:inline-flex;align-items:center;padding:3px 12px;border-radius:999px;background:#edf1f5;color:#66758a;font-size:12px;font-weight:700;vertical-align:middle}
+.textual-panel-header .text-status.is-active{background:#dcfce7;color:#15803d}
+.textual-actions .button{min-height:40px;padding:0 18px;white-space:nowrap;font-weight:700}
+.textual-actions .button-delete{background:#fff;border-color:#e05252;color:#c62e2e}
+.textual-actions .button-delete:hover{background:#fff2f2}
+.textual-actions .button:disabled{background:#edf1f5;border-color:#e2e7ee;color:#8290a6;cursor:not-allowed;opacity:1}
+.textual-panel .text-record-scroll,.textual-history .text-record-scroll{scrollbar-color:#aab6c6 #f5f7fa}
+.textual-panel .text-record-scroll::-webkit-scrollbar-thumb,.textual-history .text-record-scroll::-webkit-scrollbar-thumb{background:#aab6c6}
+.textual-panel .text-record-scroll{max-height: min(65vh, 740px)}
+.text-record-section{font-weight:700;color:#172b49}
+.textual-history summary{cursor:pointer;font-weight:700;color:#182333}
+.textual-history label{display:block;margin-top:12px}
+#text-message:not([hidden]){padding:12px 16px;border:1px solid #dce3ec;background:white;border-radius:8px}
+#text-message[data-kind=error]{color:#b42323}
+#text-message[data-kind=success]{color:#15803d}

@@ -1,54 +1,71 @@
-const loginForm = document.querySelector('#login-form');
-const emailInput = document.querySelector('#login-email');
-const passwordInput = document.querySelector('#login-password');
-const loginMessage = document.querySelector('#login-message');
-const passwordToggle = document.querySelector('#toggle-password');
+(() => {
+	const loginForm = document.querySelector('#login-form');
+	const companyInput = document.querySelector('#login-company');
+	const emailInput = document.querySelector('#login-email');
+	const passwordInput = document.querySelector('#login-password');
+	const loginMessage = document.querySelector('#login-message');
+	const passwordToggle = document.querySelector('#toggle-password');
+	const submitButton = loginForm.querySelector('[type="submit"]');
 
-function showLoginMessage(message) {
-	loginMessage.textContent = message;
-	loginMessage.hidden = false;
-}
-
-function clearLoginMessage() {
-	loginMessage.textContent = '';
-	loginMessage.hidden = true;
-}
-
-passwordToggle.addEventListener('click', () => {
-	const showPassword = passwordInput.type === 'password';
-	passwordInput.type = showPassword ? 'text' : 'password';
-	passwordToggle.setAttribute('aria-pressed', String(showPassword));
-	passwordToggle.setAttribute('aria-label', showPassword ? 'Ocultar senha' : 'Mostrar senha');
-});
-
-loginForm.addEventListener('submit', (event) => {
-	event.preventDefault();
-	clearLoginMessage();
-
-	if (!emailInput.value.trim() || !passwordInput.value) {
-		showLoginMessage('Informe seu e-mail e sua senha.');
-		return;
+	function redirectForProfile(profile) {
+		window.location.assign(profile === 'GERENCIA' ? '../index.html' : 'tecnico.html');
 	}
 
-	if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value.trim())) {
-		showLoginMessage('Informe um endereço de e-mail válido.');
-		return;
+	function showLoginMessage(message) {
+		window.connectYlonUi.setMessage(loginMessage, message);
 	}
 
-	showLoginMessage('O serviço de autenticação ainda não está configurado. Conecte o backend de login para acessar o site.');
-});
+	const notice = window.connectYlonAuth.takeNotice();
+	if (notice) showLoginMessage(notice);
 
-document.querySelector('#forgot-password').addEventListener('click', () => {
-	clearLoginMessage();
-	if (!emailInput.value.trim()) {
-		showLoginMessage('Informe seu e-mail para solicitar a redefinição de senha.');
+	const currentSession = window.connectYlonAuth.getSession();
+	if (currentSession) redirectForProfile(currentSession.perfil);
+
+	companyInput.addEventListener('input', () => {
+		const formatted = window.connectYlonUi.formatCnpj(companyInput.value);
+		if (companyInput.value !== formatted) companyInput.value = formatted;
+	});
+
+	passwordToggle.addEventListener('click', () => {
+		const showPassword = passwordInput.type === 'password';
+		passwordInput.type = showPassword ? 'text' : 'password';
+		passwordToggle.setAttribute('aria-pressed', String(showPassword));
+		passwordToggle.setAttribute('aria-label', showPassword ? 'Ocultar senha' : 'Mostrar senha');
+	});
+
+	loginForm.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		window.connectYlonUi.setMessage(loginMessage, '');
+
+		const company = companyInput.value.replace(/\D/g, '');
+		const email = emailInput.value.trim();
+		if (company.length !== 14 || !emailInput.validity.valid || !passwordInput.value) {
+			showLoginMessage('Informe um CNPJ com 14 dígitos, um e-mail válido e sua senha.');
+			return;
+		}
+
+		window.connectYlonUi.setBusy(submitButton, true, 'Entrando...');
+		try {
+			const session = await window.connectYlonAuth.login({
+				empresa: company,
+				email,
+				senha: passwordInput.value
+			});
+			passwordInput.value = '';
+			redirectForProfile(session.perfil);
+		} catch (error) {
+			showLoginMessage(window.connectYlonUi.errorMessage(error));
+		} finally {
+			window.connectYlonUi.setBusy(submitButton, false);
+		}
+	});
+
+	document.querySelector('#forgot-password').addEventListener('click', () => {
+		showLoginMessage('A recuperação automática ainda não está disponível. Solicite redefinição à Gerência.');
 		emailInput.focus();
-		return;
-	}
+	});
 
-	showLoginMessage('A recuperação de senha ainda não está configurada. Solicite ajuda ao administrador do sistema.');
-});
-
-[emailInput, passwordInput].forEach((input) => {
-	input.addEventListener('input', clearLoginMessage);
-});
+	[companyInput, emailInput, passwordInput].forEach((input) => {
+		input.addEventListener('input', () => window.connectYlonUi.setMessage(loginMessage, ''));
+	});
+})();

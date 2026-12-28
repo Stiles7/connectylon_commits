@@ -5,7 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<meta name="theme-color" content="#3D86FF">
 	<title>Gerenciar cadastros | Connect Ylon</title>
-	<link rel="manifest" href="../manifest.webmanifest">
+	<link rel="manifest" href="../../manifest.webmanifest">
 	<link rel="icon" type="image/svg+xml" href="../assets/img/connect-ylon-icon.svg">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,11 +17,20 @@
 	<link rel="stylesheet" href="../assets/css/audit.css">
 	<link rel="stylesheet" href="../assets/css/users.css">
 	<link rel="stylesheet" href="../assets/css/login.css">
+	<link rel="stylesheet" href="../assets/css/referencia-visual.css">
+	<script src="../assets/api-config.js" defer></script>
+	<script src="../assets/api.js" defer></script>
+	<script src="../assets/auth.js" defer></script>
+	<script src="../assets/ui.js" defer></script>
+	<script src="../assets/equipment-data.js" defer></script>
 	<script src="../assets/pwa.js" defer></script>
 	<script src="../assets/sidebar.js" defer></script>
 	<script src="../assets/dialog-scroll-lock.js" defer></script>
 	<script src="../assets/row-selection.js" defer></script>
+	<script src="../assets/infinite-scroll.js" defer></script>
+	<script src="../assets/text-record.js" defer></script>
 	<script src="../assets/manage-clients.js" defer></script>
+	<link rel="stylesheet" href="../assets/css/text-record.css">
 </head>
 <body>
 	<connect-ylon-sidebar base="../"></connect-ylon-sidebar>
@@ -31,49 +40,56 @@
 				<h1>Gerenciar cadastros</h1>
 				<p>Importe, edite e mantenha os dados dos clientes sempre atualizados.</p>
 			</div>
-			<p class="profile">Connect Ylon · Gerência</p>
+			<p class="profile" id="manage-profile"></p>
 		</header>
 
 		<section class="manage-top" aria-label="Importar clientes">
 			<div class="upload-panel">
 				<div class="upload-dropzone" id="upload-dropzone" tabindex="0">
 					<span class="upload-icon" aria-hidden="true">↑</span>
-					<p>Arraste o arquivo .txt do Moni Software aqui</p>
-					<button class="button button-primary" id="select-file" type="button">Selecionar arquivo</button>
-					<input id="import-file" type="file" accept=".txt,text/plain" hidden>
+					<p>Arraste os arquivos .txt do Moni Software aqui</p>
+					<button class="button button-primary" id="select-file" type="button">Selecionar arquivos</button>
+					<button class="button button-primary upload-submit" id="upload-files" type="button" disabled hidden>Enviar para prévia</button>
+					<input id="import-file" type="file" accept=".txt,text/plain" multiple hidden>
 				</div>
 				<p class="upload-message" id="upload-message" aria-live="polite"></p>
 			</div>
 
-			<section class="import-preview" aria-labelledby="preview-title">
+			<section class="import-preview" id="import-preview" aria-labelledby="preview-title">
 				<div class="preview-heading">
 					<div>
 						<h2 id="preview-title">Pré-visualização da importação</h2>
-						<p id="import-filename">clientes_2026-11-12.txt</p>
+						<p id="import-filename">Selecione arquivos TXT para visualizar a prévia.</p>
 					</div>
-					<button class="text-button" id="download-errors" type="button">Baixar relatório de erros</button>
+					<button class="text-button" id="download-errors" type="button" hidden>Baixar relatório de pendências</button>
 				</div>
-				<dl class="preview-stats">
-					<div><dt>Novos clientes</dt><dd class="positive">42</dd></div>
-					<div><dt>Existentes (serão atualizados)</dt><dd class="accent-text">118</dd></div>
-					<div><dt>Linhas com erro</dt><dd class="error-text">3</dd></div>
-				</dl>
-				<div class="preview-actions">
-					<button class="button button-secondary" id="cancel-import" type="button">Cancelar</button>
-					<button class="button button-primary" id="confirm-import" type="button">Confirmar importação</button>
+				<p class="import-preview-empty" id="import-preview-empty" hidden>A prévia será exibida aqui antes da confirmação.</p>
+				<div id="import-preview-content">
+					<dl class="preview-stats">
+						<div><dt>Novos clientes</dt><dd class="positive" id="preview-new-count">—</dd></div>
+						<div><dt>Clientes existentes</dt><dd class="accent-text" id="preview-existing-count">—</dd></div>
+						<div><dt>Itens com pendências</dt><dd class="error-text" id="preview-pending-count">—</dd></div>
+					</dl>
+
 				</div>
 			</section>
 		</section>
 
-		<section class="manage-error-banner" aria-label="Cadastros com erros">
-			<span class="error-alert-icon" aria-hidden="true">!</span>
-			<div>
-				<strong>7 clientes com dados incompletos ou inválidos</strong>
-				<p>Corrija os cadastros para que os técnicos tenham sempre os dados certos.</p>
-			</div>
-			<button class="button button-danger-outline" id="show-errors" type="button">Ver clientes com erro</button>
+		<section class="import-preview import-preview-full" id="import-preview-full" aria-labelledby="preview-items-title" hidden>
+			<h2 id="preview-items-title">Clientes da importação</h2>
+					<p class="import-status-message" id="import-status-message" role="status" aria-live="polite"></p>
+					<div class="import-preview-items" id="import-preview-items"></div>
+					<div class="preview-actions">
+						<button class="button button-secondary" id="cancel-import" type="button" disabled>Cancelar</button>
+						<button class="button button-primary" id="confirm-import" type="button" disabled>Confirmar seleção</button>
+					</div>
 		</section>
 
+		<section class="manage-error-banner" aria-label="Cadastros com erros" id="manage-error-banner" hidden>
+			<span class="error-alert-icon" aria-hidden="true">!</span>
+			<div><strong id="manage-error-count"></strong><p>Reimporte o TXT ou registre o texto manualmente. Contagem de clientes ativos da empresa.</p></div>
+			<button class="button button-danger-outline" id="show-errors" type="button">Ver clientes sem dados</button>
+		</section>
 		<section class="manage-clients-panel" aria-labelledby="manage-clients-title">
 			<div class="manage-table-heading">
 				<h2 id="manage-clients-title">Clientes cadastrados</h2>
@@ -85,17 +101,21 @@
 				</label>
 			</div>
 			<div class="manage-filters" role="group" aria-label="Filtrar clientes">
-				<button class="filter-chip active" type="button" data-filter="all">Todos (1.248)</button>
-				<button class="filter-chip error-filter" type="button" data-filter="errors"><span aria-hidden="true">●</span> Com erro de dados (7)</button>
+				<button class="filter-chip active" type="button" aria-pressed="true" data-manage-filter="all">Todos</button>
+				<button class="filter-chip" title="Possui registro textual; não valida campos" type="button" aria-pressed="false" data-manage-filter="complete">Com dados</button>
+				<button class="filter-chip error-filter" type="button" aria-pressed="false" data-manage-filter="errors"><span aria-hidden="true">●</span> Sem dados</button>
+				<button class="filter-chip" type="button" aria-pressed="false" data-manage-filter="active">Ativos</button>
+				<button class="filter-chip" type="button" aria-pressed="false" data-manage-filter="inactive">Inativos</button>
 				<span class="manage-count" id="manage-count" aria-live="polite"></span>
 			</div>
+			
 			<div class="table-wrap">
 				<table class="manage-table">
 					<thead>
 						<tr>
 							<th scope="col">Código</th>
 							<th scope="col">Nome</th>
-							<th scope="col">Equipamentos</th>
+							<th scope="col">Registro</th>
 							<th scope="col">Situação</th>
 							<th scope="col">Ações</th>
 						</tr>
@@ -104,9 +124,36 @@
 				</table>
 				<p class="empty-state" id="manage-empty" hidden>Nenhum cliente encontrado.</p>
 			</div>
-			<p class="manage-footer" id="manage-footer">Mostrando 5 de 1.248 clientes</p>
 		</section>
 		<p class="manage-toast" id="manage-toast" role="status" aria-live="polite"></p>
+
+		<details class="manage-clients-panel manage-import-history">
+			<summary class="manage-table-heading">
+				<h2 id="import-history-title">Histórico de importações</h2>
+				<span>Exibir histórico</span>
+			</summary>
+			<div class="import-history-content">
+				<div class="manage-table-heading">
+					<p id="import-history-count">0 importações carregadas</p>
+					<button class="button button-secondary" id="refresh-import-history" type="button">Atualizar</button>
+				</div>
+				<div class="table-wrap">
+					<table class="manage-table">
+						<thead>
+							<tr>
+								<th scope="col">Importação</th>
+								<th scope="col">Status</th>
+								<th scope="col">Criada em</th>
+								<th scope="col">Expira em</th>
+								<th scope="col">Ações</th>
+							</tr>
+						</thead>
+						<tbody id="import-history-body"></tbody>
+					</table>
+					<p class="empty-state" id="import-history-empty" hidden>Nenhuma importação encontrada.</p>
+				</div>
+			</div>
+		</details>
 	</main>
 
 	<dialog class="edit-dialog" id="edit-dialog" aria-labelledby="edit-title">
@@ -116,13 +163,13 @@
 					<h2 id="edit-title">Editar cliente</h2>
 					<p id="edit-subtitle"></p>
 				</div>
-				<button class="edit-close" type="button" aria-label="Fechar edição">×</button>
+				<button class="edit-close" id="close-edit" type="button" aria-label="Fechar edição">×</button>
 			</header>
 			<div class="edit-content">
 				<div class="edit-validation" id="edit-validation" role="alert" hidden></div>
 				<label class="edit-field">
 					<span>Nome do cliente</span>
-					<input id="edit-name" name="name" required>
+					<input id="edit-name" name="name" maxlength="150" required>
 				</label>
 				<label class="edit-field">
 					<span>Código</span>
@@ -133,7 +180,33 @@
 			</div>
 			<footer class="edit-actions">
 				<button class="button button-secondary" id="cancel-edit" type="button">Cancelar</button>
-				<button class="button button-primary" type="submit">Salvar alterações</button>
+				<button class="button button-primary" id="save-edit" type="submit">Salvar alterações</button>
+			</footer>
+		</form>
+	</dialog>
+
+	<dialog class="edit-dialog import-correction-dialog" id="import-correction-dialog" aria-labelledby="correction-title">
+		<form id="import-correction-form">
+			<header class="edit-heading">
+				<div>
+					<h2 id="correction-title">Corrigir item da prévia</h2>
+					<p id="correction-code"></p>
+				</div>
+				<button class="edit-close" id="close-correction" type="button" aria-label="Fechar correção">×</button>
+			</header>
+			<div class="edit-content">
+				<p class="edit-validation" id="correction-message" role="alert" hidden></p>
+				<label class="edit-field">
+					<span>Nome do cliente</span>
+					<input id="correction-name" maxlength="150" required>
+				</label>
+				<h3 class="equipment-section-title">Equipamentos</h3>
+				<div class="edit-equipment-list" id="correction-equipments"></div>
+				<button class="button button-secondary" id="add-correction-equipment" type="button">Adicionar equipamento</button>
+			</div>
+			<footer class="edit-actions">
+				<button class="button button-secondary" id="cancel-correction" type="button">Cancelar</button>
+				<button class="button button-primary" id="save-correction" type="submit">Salvar correção</button>
 			</footer>
 		</form>
 	</dialog>
