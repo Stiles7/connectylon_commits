@@ -80,9 +80,6 @@ public class CadastroController {
         final String semAcentos = "aaaaaeeeeiiiiooooouuuucnAAAAAEEEEIIIIOOOOOUUUUCN";
         String busca = "%" + q.trim() + "%";
 
-        // Diagnostico temporario: confirma que esta versao do metodo foi chamada.
-        // Nao registra nomes pesquisados, credenciais ou dados de clientes.
-        System.out.println("[Connect Ylon] Pesquisa normalizada executada (V5.3)");
 
         return s.db.queryForList(
                 "SELECT id,codigo,nome,ativo,versao,(dados_tecnicos_cifrados IS NOT NULL) AS textual "
@@ -378,7 +375,7 @@ public class CadastroController {
             SELECT a.*, u.nome AS usuario_nome, u.perfil AS usuario_perfil,
                 emp.nome AS empresa_nome,
                 CASE
-                    WHEN a.acao IN ('CONSULTA_CLIENTE','CRIAR_CLIENTE','EDITAR_CLIENTE','DESATIVAR_CLIENTE',
+                    WHEN a.acao IN ('CONSULTA_CLIENTE','CONSULTA_CLIENTE_OFFLINE','CRIAR_CLIENTE','EDITAR_CLIENTE','DESATIVAR_CLIENTE',
                          'RESTAURAR_CLIENTE','IMPORTAR_CLIENTE','CONSULTA_HISTORICO_TEXTUAL') THEN 'CLIENTE'
                     WHEN a.acao IN ('CRIAR_EQUIPAMENTO','EDITAR_EQUIPAMENTO','DESATIVAR_EQUIPAMENTO',
                          'RESTAURAR_EQUIPAMENTO') THEN 'EQUIPAMENTO'
@@ -393,7 +390,7 @@ public class CadastroController {
             LEFT JOIN usuarios u ON u.id=a.usuario_id AND u.empresa_id=a.empresa_id
             JOIN empresas emp ON emp.id=a.empresa_id
             LEFT JOIN clientes c ON c.id=a.alvo_id AND c.empresa_id=a.empresa_id
-                AND a.acao IN ('CONSULTA_CLIENTE','CRIAR_CLIENTE','EDITAR_CLIENTE','DESATIVAR_CLIENTE',
+                AND a.acao IN ('CONSULTA_CLIENTE','CONSULTA_CLIENTE_OFFLINE','CRIAR_CLIENTE','EDITAR_CLIENTE','DESATIVAR_CLIENTE',
                     'RESTAURAR_CLIENTE','IMPORTAR_CLIENTE','CONSULTA_HISTORICO_TEXTUAL')
             LEFT JOIN equipamentos eq ON eq.id=a.alvo_id
                 AND a.acao IN ('CRIAR_EQUIPAMENTO','EDITAR_EQUIPAMENTO','DESATIVAR_EQUIPAMENTO','RESTAURAR_EQUIPAMENTO')
@@ -412,7 +409,7 @@ public class CadastroController {
         // O total corresponde ao histórico de auditoria; logins ficam na tabela de autenticação.
         return s.db.queryForMap("""
                 SELECT count(*) AS total,
-                    count(*) FILTER (WHERE acao='CONSULTA_CLIENTE') AS consultas,
+                    count(*) FILTER (WHERE acao IN ('CONSULTA_CLIENTE','CONSULTA_CLIENTE_OFFLINE')) AS consultas,
                     count(*) FILTER (WHERE acao IN (
                         'CRIAR_CLIENTE','EDITAR_CLIENTE','DESATIVAR_CLIENTE','RESTAURAR_CLIENTE',
                         'IMPORTAR_CLIENTE','CRIAR_EQUIPAMENTO','EDITAR_EQUIPAMENTO',

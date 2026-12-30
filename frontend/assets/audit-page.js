@@ -18,9 +18,11 @@
 	document.querySelector('#audit-profile').textContent = 'Connect Ylon · Gerência';
 	const today = new Intl.DateTimeFormat('pt-BR').format(new Date());
 	document.querySelector('#audit-period option[value="day"]').textContent = `${today} a ${today}`;
+	document.querySelector('#audit-period').value = 'all';
 
 	const actionLabels = {
 		CONSULTA_CLIENTE: 'Consulta de cliente',
+        CONSULTA_CLIENTE_OFFLINE: 'Consulta de cliente offline',
 		CONSULTA_HISTORICO_TEXTUAL: 'Consulta de histórico',
 		ALTERAR_SENHA_USUARIO: 'Alteração de senha',
 		CRIAR_CLIENTE: 'Cadastro de cliente',
@@ -172,7 +174,8 @@
 		const fields = [
 			['Usuário',display.user(record)], ['Perfil',display.role(record)], ['Empresa',display.company(record)],
 			['Registro',display.target(record)], ['Referência',display.targetMeta(record)],
-			['Ação',formatAction(record.acao)], ['ID do evento','#'+record.id],
+			['Horário informado pelo dispositivo',record.ocorrido_dispositivo_em ? ui.formatDate(record.ocorrido_dispositivo_em,true) : null],
+            ['Ação',formatAction(record.acao)], ['ID do evento','#'+record.id],
 			['ID interno do registro',record.alvo_id], ['ID interno do usuário',record.usuario_id]
 		];
 		document.querySelector('#audit-detail-list').innerHTML = fields.filter(([,v])=>v!=null&&v!=='').map(([label,value]) =>
@@ -186,7 +189,7 @@
 		renderAudit();
 	});
 	document.querySelector('#clear-audit-filters').addEventListener('click', () => {
-		document.querySelector('#audit-period').value = 'day';
+		document.querySelector('#audit-period').value = 'all';
 		document.querySelector('#audit-user').value = 'all';
 		document.querySelector('#audit-action').value = 'all';
 		document.querySelector('#audit-search').value = '';

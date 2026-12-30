@@ -19,7 +19,7 @@ test('filtros adicionais continuam dentro do elemento com delegação de cliques
 });
 test('nova folha está vinculada nas seis páginas web e no app shell',()=>{
  for(const f of ['index','pages/cliente','pages/gerencia','pages/auditoria','pages/usuario','pages/login']) assert.match(read('frontend/'+f+'.html'),/assets\/css\/referencia-visual\.css/);
- assert.match(read('service-worker.js'),/v35-totais-estaveis/);
+ assert.match(read('service-worker.js'),/v37-device-unlock/);
  assert.match(read('service-worker.js'),/assets\/css\/referencia-visual\.css/);
 });
 test('painel do usuário mantém senha vazia e status no PATCH existente',()=>{

@@ -2,6 +2,7 @@
 	const SESSION_KEY = 'connectylon.session.v1';
 	const NOTICE_KEY = 'connectylon.notice';
 	let refreshPromise = null;
+    let generation=0;
 
 	function readSession() {
 		const raw = window.sessionStorage.getItem(SESSION_KEY);
@@ -41,6 +42,19 @@
 		return session;
 	}
 
+    // Apenas a página técnica pode reativar a sessão decifrada pelo cofre local.
+    function restoreTechnicianSession(session) {
+        if(!isTechnicianPage() || session?.perfil!=='TECNICO' || typeof session.accessToken!=='string' ||
+           typeof session.refreshToken!=='string' || !Number.isFinite(session.expiresAt)) return false;
+        if(readSession()) return false;
+        window.sessionStorage.setItem(SESSION_KEY, JSON.stringify({accessToken:session.accessToken,refreshToken:session.refreshToken,
+            perfil:'TECNICO',expiresAt:session.expiresAt}));
+        return true;
+    }
+    function forgetTechnicianSession() {
+        if(isTechnicianPage() && readSession()?.perfil==='TECNICO') {generation++;window.sessionStorage.removeItem(SESSION_KEY);}
+    }
+
 	function appUrl(relativePath) {
 		const base = window.location.pathname.includes('/pages/') ? '../' : './';
 		return new URL(`${base}${relativePath}`, window.location.href).href;
@@ -51,6 +65,7 @@
 	}
 
 	function expireSession() {
+        generation++;
 		window.sessionStorage.removeItem(SESSION_KEY);
 		window.sessionStorage.setItem(NOTICE_KEY, 'Sua sessão expirou. Entre novamente.');
 		if (isTechnicianPage()) {
@@ -72,6 +87,7 @@
 		if (refreshPromise) return refreshPromise;
 
 		const current = readSession();
+        const g=generation;
 		if (!current) return false;
 		if (accessTokenUsed && current.accessToken !== accessTokenUsed) return true;
 
@@ -81,7 +97,8 @@
 			auth: false,
 			retryUnauthorized: false
 		}).then((response) => {
-			saveSession(response);
+			if(g!==generation)return false;
+            saveSession(response);
 			return true;
 		}).catch((error) => {
 			if (error instanceof window.connectYlonApi.ApiError
@@ -97,6 +114,7 @@
 	}
 
 	async function logout() {
+        generation++;
 		let logoutError = null;
 		try {
 			if (readSession()) {
@@ -137,6 +155,8 @@
 
 	window.connectYlonAuth = Object.freeze({
 		getSession: readSession,
+        restoreTechnicianSession,
+        forgetTechnicianSession,
 		login,
 		logout,
 		refreshForRequest,

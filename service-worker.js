@@ -1,4 +1,4 @@
-const CACHE_NAME = 'connect-ylon-shell-v35-totais-estaveis';
+const CACHE_NAME = 'connect-ylon-shell-v37-device-unlock';
 const APP_SHELL = [
 	'./frontend/',
 	'./frontend/index.html',
@@ -29,6 +29,7 @@ const APP_SHELL = [
 	'./frontend/assets/css/referencia-visual.css',
 	'./frontend/assets/technician-app.css',
 	'./frontend/assets/technician-app.js',
+	'./frontend/assets/offline-vault.js',
 	'./frontend/assets/pwa.js',
 	'./frontend/assets/sidebar.js',
 	'./frontend/assets/row-selection.js',

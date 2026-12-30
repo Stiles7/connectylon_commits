@@ -1,5 +1,9 @@
 package com.connectylon.demo.controller;
 
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 
@@ -34,8 +38,13 @@ public class SyncController {
     }
 
     @GetMapping("/sync/status")
-    public Map<String, Object> status() {
+    public Map<String, Object> status(@RequestParam(required = false) String dispositivo) {
+        if (dispositivo != null) verificarDispositivo(dispositivo, false);
         Map<String, Object> resposta = new java.util.LinkedHashMap<>();
+        resposta.put("usuarioId", atual().id());
+        resposta.put("empresaId", s.empresa());
+        resposta.put("perfil", atual().perfil());
+        resposta.put("servidorEm", Instant.now().toString());
         resposta.put("revisao", s.revisao());
         resposta.put("atualizadoEm", s.atualizadoEmDados());
         return resposta;
@@ -52,7 +61,7 @@ public class SyncController {
         if (n == 0) {
             throw erro(HttpStatus.FORBIDDEN, "Dispositivo bloqueado");
         
-        }var c = s.db.queryForList("SELECT id,codigo,nome,versao,dados_tecnicos_cifrados FROM clientes WHERE empresa_id=? AND ativo ORDER BY id", s.empresa());
+        }var c = s.db.queryForList("SELECT id,codigo,nome,ativo,versao,dados_tecnicos_cifrados FROM clientes WHERE empresa_id=? AND ativo ORDER BY id", s.empresa());
         for (var row : c) {
             String cipher = (String) row.remove("dados_tecnicos_cifrados");
             row.put("dadosTecnicos", cipher == null ? null : s.cofre.abrir(cipher));
@@ -60,6 +69,10 @@ public class SyncController {
         var e = s.db.queryForList("SELECT e.* FROM equipamentos e JOIN clientes c ON c.id=e.cliente_id WHERE c.empresa_id=? AND c.ativo AND e.ativo ORDER BY e.id", s.empresa()).stream().map(s::abrir).toList();
         s.audit("SYNC_SNAPSHOT", null);
         Map<String, Object> resposta = new java.util.LinkedHashMap<>();
+        resposta.put("usuarioId", atual().id());
+        resposta.put("empresaId", s.empresa());
+        resposta.put("perfil", atual().perfil());
+        resposta.put("servidorEm", Instant.now().toString());
         resposta.put("revisao", s.revisao());
         resposta.put("atualizadoEm", s.atualizadoEmDados());
         resposta.put("clientes", c);
@@ -80,6 +93,54 @@ public class SyncController {
             throw erro(HttpStatus.FORBIDDEN, "Dispositivo bloqueado");
         }
         s.audit("SYNC_CONFIRMAR", null);
+    }
+
+    // O dispositivo precisa ter sido cadastrado por download autenticado.
+    private void verificarDispositivo(String dispositivo, boolean bloquearLinha) {
+        if (dispositivo.isBlank() || dispositivo.length() > 150) {
+            throw erro(HttpStatus.BAD_REQUEST, "Dispositivo inválido");
+        }
+        var rows = s.db.queryForList(
+                "SELECT ativo FROM dispositivos WHERE usuario_id=? AND identificador=?"
+                        + (bloquearLinha ? " FOR UPDATE" : ""),
+                atual().id(), dispositivo);
+        if (rows.size() != 1 || !Boolean.TRUE.equals(rows.get(0).get("ativo"))) {
+            throw erro(HttpStatus.FORBIDDEN, "Dispositivo não autorizado");
+        }
+    }
+
+    public record ConsultaOffline(UUID eventoId, Long clienteId, Instant ocorridoEm) {}
+    public record LoteOffline(String dispositivo, List<ConsultaOffline> eventos) {}
+
+    @PostMapping("/sync/consultas-offline")
+    @Transactional
+    public Map<String, Object> consultasOffline(@RequestBody LoteOffline lote) {
+        if (!"TECNICO".equals(atual().perfil())) {
+            throw erro(HttpStatus.FORBIDDEN, "Acesso negado");
+        }
+        if (lote == null || lote.dispositivo() == null || lote.eventos() == null
+                || lote.eventos().isEmpty() || lote.eventos().size() > 100) {
+            throw erro(HttpStatus.BAD_REQUEST, "Lote inválido");
+        }
+        verificarDispositivo(lote.dispositivo(), true);
+        int inseridos = 0;
+        for (var evento : lote.eventos()) {
+            if (evento == null || evento.eventoId() == null || evento.clienteId() == null
+                    || evento.clienteId() <= 0 || evento.ocorridoEm() == null
+                    || evento.ocorridoEm().isAfter(Instant.now().plusSeconds(300))) {
+                throw erro(HttpStatus.BAD_REQUEST, "Evento inválido");
+            }
+            // Inclui clientes desativados após a consulta, mas nunca de outra empresa.
+            s.cliente(evento.clienteId());
+            inseridos += s.db.update("""
+                    INSERT INTO auditoria(empresa_id,usuario_id,acao,alvo_id,evento_offline_id,
+                        dispositivo_offline,ocorrido_dispositivo_em)
+                    VALUES (?,?,'CONSULTA_CLIENTE_OFFLINE',?,?,?,?)
+                    ON CONFLICT (empresa_id,usuario_id,dispositivo_offline,evento_offline_id) DO NOTHING
+                    """, s.empresa(), atual().id(), evento.clienteId(), evento.eventoId(),
+                    lote.dispositivo(), OffsetDateTime.ofInstant(evento.ocorridoEm(), ZoneOffset.UTC));
+        }
+        return Map.of("recebidos", lote.eventos().size(), "inseridos", inseridos);
     }
 
     @GetMapping("/dispositivos")

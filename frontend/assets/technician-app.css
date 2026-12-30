@@ -975,3 +975,12 @@ body.technician-app-body {
 .tech-update-heading .tech-sync-button{flex:0 0 auto;width:auto;min-height:36px;padding:6px 10px;line-height:1.15;max-width:46%;font-size:11px;text-align:center;margin:0}
 .tech-update-card p{margin:5px 0 0 19px}
 @media(max-width:360px){.tech-update-heading h2{font-size:12px}.tech-update-heading .tech-sync-button{font-size:10px;padding-inline:7px}}
+
+/* V6: ações e estado da cópia local, seguindo o padrão de botões do app. */
+.tech-offline-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.tech-offline-secondary { background:#fff; color:#245be2; border:1px solid #c9d8f8; min-height:40px; }
+.tech-offline-danger { border:0; background:transparent; color:#b42318; font:inherit; cursor:pointer; padding:10px; }
+#tech-offline-info { font-size:13px; margin-top:8px; line-height:1.45; }
+#tech-vault-title { font-size:22px; margin:8px 0; }
+#tech-vault-description { line-height:1.5; }
+[data-screen="vault"] [hidden], .tech-offline-actions [hidden], #tech-offline-login[hidden] { display:none !important; }

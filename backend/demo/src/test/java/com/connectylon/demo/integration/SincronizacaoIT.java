@@ -199,6 +199,34 @@ class SincronizacaoIT {
                 dispositivoId));
     }
 
+    @Test
+    void consultasOfflineDevemSerIdempotentesEIsoladas() throws Exception {
+        String gerente = autenticar(empresaA, gerenteAEmail);
+        String tecnico = autenticar(empresaA, tecnicoAEmail);
+        String outro = autenticar(empresaB, gerenteBEmail);
+        long cliente = criarCliente(gerente, "OFFLINE-A", "Cliente offline A");
+        long clienteB = criarCliente(outro, "OFFLINE-B", "Cliente offline B");
+        String dispositivo = "offline-ficticio";
+        String rota = "/api/v1/sync/consultas-offline";
+        var evento = Map.of("eventoId", java.util.UUID.randomUUID().toString(),
+                "clienteId", cliente, "ocorridoEm", java.time.Instant.now().toString());
+        var lote = Map.of("dispositivo", dispositivo, "eventos", List.of(evento));
+        assertEquals(403, status(executar(post(rota), lote, tecnico)));
+        assertEquals(200, status(mockMvc.perform(get("/api/v1/sync/snapshot")
+                .queryParam("dispositivo", dispositivo).header("Authorization", bearer(tecnico))).andReturn()));
+        assertEquals(403, status(executar(post(rota), lote, gerente)));
+        assertEquals(200, status(executar(post(rota), lote, tecnico)));
+        assertEquals(200, status(executar(post(rota), lote, tecnico)));
+        assertEquals(1L, contar("SELECT count(*) FROM auditoria WHERE empresa_id=? AND acao='CONSULTA_CLIENTE_OFFLINE'", empresaA.id()));
+        var eventoB = Map.of("eventoId", java.util.UUID.randomUUID().toString(),
+                "clienteId", clienteB, "ocorridoEm", java.time.Instant.now().toString());
+        assertEquals(404, status(executar(post(rota), Map.of("dispositivo", dispositivo,
+                "eventos", List.of(eventoB)), tecnico)));
+        assertEquals(1L, contar("SELECT count(*) FROM auditoria WHERE empresa_id=? AND acao='CONSULTA_CLIENTE_OFFLINE'", empresaA.id()));
+        db.update("UPDATE dispositivos SET ativo=false WHERE usuario_id=? AND identificador=?", tecnicoAId, dispositivo);
+        assertEquals(403, status(executar(post(rota), lote, tecnico)));
+    }
+
     private long criarCliente(String token, String codigo, String nome) throws Exception {
         MvcResult resultado = executar(
                 post("/api/v1/clientes"),

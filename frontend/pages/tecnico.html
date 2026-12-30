@@ -11,7 +11,7 @@
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-	<link rel="stylesheet" href="../assets/technician-app.css?v=34">
+	<link rel="stylesheet" href="../assets/technician-app.css?v=37">
 	<script src="../assets/api-config.js" defer></script>
 	<script src="../assets/api.js" defer></script>
 	<script src="../assets/auth.js" defer></script>
@@ -19,7 +19,8 @@
 	<script src="../assets/equipment-data.js" defer></script>
 	<script src="../assets/pwa.js" defer></script>
 	<script src="../assets/text-record.js" defer></script>
-	<script src="../assets/technician-app.js?v=34" defer></script>
+	<script src="../assets/offline-vault.js" defer></script>
+	<script src="../assets/technician-app.js?v=37" defer></script>
 	<link rel="stylesheet" href="../assets/css/text-record.css">
 </head>
 <body class="technician-app-body">
@@ -57,9 +58,33 @@
 
 				<p class="tech-feedback" id="tech-login-feedback" role="alert" hidden></p>
 				<button class="tech-primary-button tech-login-submit" type="submit">Entrar</button>
+				<button class="tech-primary-button tech-offline-secondary" id="tech-offline-login" type="button" hidden>Desbloquear acesso offline</button>
 				<p class="tech-login-hint">Use o CNPJ da empresa e o e-mail cadastrados pela Gerência.</p>
 			</form>
 		</section>
+
+        <section class="tech-screen tech-login-screen" data-screen="vault" aria-labelledby="tech-vault-title" hidden>
+            <div class="tech-login-brand">
+                <img src="../assets/img/connect-ylon-stacked-light.svg" alt="Connect Ylon">
+                <h2 id="tech-vault-title">Acesso offline</h2>
+                <p id="tech-vault-description"></p>
+            </div>
+            <form class="tech-login-form" id="tech-vault-form">
+                <label class="tech-field" id="tech-vault-password-label">
+                    <span>Frase-senha offline</span>
+                    <input id="tech-vault-password" type="password" autocomplete="off" maxlength="128" required>
+                </label>
+                <label class="tech-field" id="tech-vault-confirm-label" hidden>
+                    <span>Repita a frase-senha</span>
+                    <input id="tech-vault-confirm" type="password" autocomplete="off" maxlength="128">
+                </label>
+                <p class="tech-feedback" id="tech-vault-feedback" role="alert" hidden></p>
+                <button class="tech-primary-button" type="submit" id="tech-vault-submit">Desbloquear</button>
+                <button class="tech-primary-button tech-offline-secondary" id="tech-vault-fallback" type="button" hidden>Usar frase-senha offline</button>
+                <button class="tech-primary-button tech-offline-secondary" id="tech-vault-back" type="button">Voltar</button>
+                <button class="tech-offline-danger" id="tech-vault-erase" type="button">Apagar cópia local</button>
+            </form>
+        </section>
 
 		<section class="tech-screen tech-home-screen" data-screen="home" aria-labelledby="tech-home-title" hidden>
 			<header class="tech-home-hero">
@@ -93,11 +118,17 @@
 						<button class="tech-primary-button tech-sync-button" id="tech-sync" type="button">Verificar atualização</button>
 					</div>
 					<p id="tech-revision">Revisão atual: —</p>
+                    <p id="tech-offline-info">Modo offline não configurado.</p>
+                    <div class="tech-offline-actions">
+                        <button class="tech-primary-button tech-offline-secondary" id="tech-offline-enable" type="button">Ativar acesso offline</button>
+                        <button class="tech-primary-button tech-offline-secondary" id="tech-offline-upgrade" type="button" hidden>Usar biometria/PIN do aparelho</button>
+                        <button class="tech-primary-button tech-offline-secondary" id="tech-offline-lock" type="button" hidden>Bloquear acesso</button>
+                    </div>
 				</section>
 
 				<section class="tech-sync-card" aria-label="Estado da conexão">
 					<div>
-						<p>Última atualização dos dados</p>
+						<p>Última sincronização offline</p>
 						<strong id="tech-sync-time">—</strong>
 					</div>
 					<span class="tech-online-state" id="tech-online-state">

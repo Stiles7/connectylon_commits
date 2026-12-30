@@ -85,7 +85,7 @@ public class Seguranca {
                         a -> a.requestMatchers("/api/health", "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
                                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/clientes",
                                         "/api/v1/clientes/*", "/api/v1/sync/**")
-                                .authenticated().requestMatchers("/api/v1/auth/logout", "/api/v1/sync/confirmar")
+                                .authenticated().requestMatchers("/api/v1/auth/logout", "/api/v1/sync/confirmar", "/api/v1/sync/consultas-offline")
                                 .authenticated().anyRequest().hasRole("GERENCIA"));
         h.addFilterBefore(new AuthRateLimitFilter(rateLimit, audit, addressResolver),
                 UsernamePasswordAuthenticationFilter.class);

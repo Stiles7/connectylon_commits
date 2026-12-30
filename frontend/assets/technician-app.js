@@ -3,6 +3,197 @@
 	const api = window.connectYlonApi;
 	const ui = window.connectYlonUi;
 	const eq = window.connectYlonEquipment;
+    const vault = window.connectYlonOffline;
+    let onlineReady = false, mode = 'unlock', syncing = false, lastAction = Date.now(), generation = 0;
+    let vaultBusy = false, deviceAvailable=false, boundSession=false, lastSyncAttempt=0;
+    const el = id => document.getElementById(id);
+    const vaultForm = el('tech-vault-form');
+    const offlineFeedback = () => el('tech-home-feedback');
+    const errorMessage = error => error instanceof api.ApiError ? ui.errorMessage(error) : (error?.message || 'Falha na operação.');
+    const isNetwork = e => e instanceof api.ApiError && e.status === 0;
+    function canView() { return onlineReady || (vault.info() && vault.info().state !== 'expired'); }
+    function resetView() {
+        generation++; onlineReady = false; boundSession=false;
+        vault.lock();
+        searchRequestId++; clearTimeout(searchTimer);
+        recentClients.clear(); clearClientDetails();
+        currentQuery = ''; searchInputs.forEach(input => input.value = '');
+        resultsList.replaceChildren(); recentList.replaceChildren();
+        resultsTitle.textContent = ''; copyFeedback.textContent = '';
+        copyFeedback.hidden = true; renderRecentClients();
+    }
+    async function updateVaultUI() {
+        let method=null;
+        try { method=vault.supported()?await vault.method():null; } catch {}
+        const exists=!!method;
+        const v=vault.info();
+        el('tech-offline-login').hidden = !exists;
+        el('tech-offline-login').textContent=method==='device'?'Desbloquear com biometria/PIN':'Desbloquear acesso offline';
+        el('tech-offline-upgrade').hidden=!(deviceAvailable && v?.method==='phrase' && onlineReady);
+        el('tech-offline-enable').hidden = !vault.supported() || !!v;
+        el('tech-offline-enable').textContent = exists ? 'Desbloquear cópia offline' : 'Ativar acesso offline';
+        el('tech-offline-lock').hidden = !v;
+        el('tech-offline-info').textContent = v
+            ? v.state === 'expired' ? 'Cópia vencida. Sincronize online para voltar a consultar.'
+              : (v.state === 'warning' ? 'Atenção: mais de 3 dias sem sincronizar. ' : '') + v.count + ' cliente(s) disponíveis · ' + v.pending + ' consulta(s) pendentes.'
+            : exists ? 'Cópia local bloqueada.' : 'Modo offline não configurado.';
+        el('tech-sync-time').textContent = v ? ui.formatDate(new Date(v.syncedAt).toISOString(),true) : '—';
+        if(v) el('tech-revision').textContent = 'Revisão local: '+v.revision;
+        updateConnectionStatus();
+    }
+    function lockView(message) {
+        const wasDevice=vault.info()?.method==='device';
+        resetView(); if(wasDevice) auth.forgetTechnicianSession(); showScreen('login'); navigate('login',true);
+        if(message) showFeedback(loginFeedback,message,'info');
+        void updateVaultUI();
+    }
+    function selectMode(next) {
+        mode=next;
+        const phrase=mode==='phraseSetup'||mode==='phraseUnlock';
+        const create=mode==='phraseSetup'||mode==='deviceSetup';
+        el('tech-vault-title').textContent=create?'Ativar acesso offline':mode==='deviceMigrate'?'Trocar proteção local':'Desbloquear acesso offline';
+        el('tech-vault-description').textContent=({
+            phraseSetup:'Este navegador não oferece a proteção do dispositivo. Crie uma frase-senha exclusiva de pelo menos 12 caracteres.',
+            phraseUnlock:'Informe a frase-senha da V6.0. Após desbloquear online, poderá trocar para biometria/PIN.',
+            deviceSetup:'Confirme a biometria ou o PIN solicitado pelo aparelho. Depois os clientes serão baixados automaticamente.',
+            deviceUnlock:'Confirme o desbloqueio do próprio aparelho para abrir seus dados. Não é a senha da conta.',
+            deviceMigrate:'A cópia e as consultas pendentes serão preservadas. Confirme o desbloqueio do aparelho para substituir a frase-senha.'
+        })[mode];
+        el('tech-vault-password-label').hidden=!phrase;
+        el('tech-vault-password').required=phrase;
+        el('tech-vault-confirm-label').hidden=mode!=='phraseSetup';
+        el('tech-vault-confirm').required=mode==='phraseSetup';
+        el('tech-vault-submit').textContent=mode==='deviceUnlock'?'Desbloquear com biometria/PIN':mode==='deviceMigrate'?'Ativar biometria/PIN':create?'Ativar e baixar dados':'Desbloquear';
+        el('tech-vault-fallback').hidden=mode!=='deviceSetup';
+        el('tech-vault-erase').hidden=create||mode==='deviceMigrate';
+        el('tech-vault-password').value=el('tech-vault-confirm').value='';
+        ui.setMessage(el('tech-vault-feedback'),'');
+        showScreen('vault');
+    }
+    async function openVaultForm() {
+        const g=generation;
+        if (!vault.supported()) { showFeedback(loginFeedback,'Acesso offline requer HTTPS ou localhost.'); return; }
+        try {
+            const method=await vault.method();
+            deviceAvailable=await vault.deviceSupported();
+            if(g!==generation) return;
+            if(!method && !onlineReady) { showFeedback(loginFeedback,'Entre online para ativar o acesso offline.'); return; }
+            selectMode(method==='device'?'deviceUnlock':method==='phrase'?'phraseUnlock':deviceAvailable?'deviceSetup':'phraseSetup');
+        } catch(error) { showFeedback(loginFeedback,errorMessage(error)); }
+    }
+    async function remember() {
+        if(boundSession && vault.info()?.method==='device') await vault.rememberSession(auth.getSession());
+    }
+    async function resumeUnlocked() {
+        if(vault.info()?.method==='device' && !auth.getSession()) {
+            const session=vault.restoredSession();
+            if(session) auth.restoreTechnicianSession(session);
+        }
+        if(navigator.onLine && auth.getSession()) {
+            try { await vault.sync(api,auth.getSession); onlineReady=true; boundSession=true; }
+            catch(error) {if(!isNetwork(error))throw error; onlineReady=false;}
+        } else onlineReady=false;
+        if(!canView()) throw Error('Acesso local vencido ou encerrado. Entre online com a conta original.');
+    }
+    async function synchronize() {
+        if(syncing || !vault.info()) return;
+        const g=generation;
+        syncing=true; lastSyncAttempt=Date.now();
+        try {
+            if(!auth.getSession() || auth.getSession().perfil!=='TECNICO') throw Error('Entre online com a conta original para sincronizar.');
+            await vault.sync(api,auth.getSession);
+            if(g!==generation) return;
+            onlineReady=true; boundSession=true;
+            await remember();
+            showFeedback(offlineFeedback(),'Dados atualizados. Consultas pendentes enviadas.','info');
+        } catch(error) {
+            if(g!==generation) return;
+            if(isNetwork(error)) {
+                onlineReady=false;
+                showFeedback(offlineFeedback(),'Servidor indisponível. Cópia local preservada.','info');
+                if(vault.info()?.state==='expired') lockView('Cópia offline vencida. Entre online para sincronizar.');
+            } else {
+                if(error.status===401 || error.status===403) await vault.block().catch(()=>{});
+                lockView(errorMessage(error));
+            }
+        } finally { syncing=false; void updateVaultUI(); }
+    }
+    vaultForm.addEventListener('submit',async event=>{
+        event.preventDefault();
+        if(vaultBusy) return;
+        const pass=el('tech-vault-password').value, confirmation=el('tech-vault-confirm').value;
+        const requestedMode=mode;
+        el('tech-vault-password').value=el('tech-vault-confirm').value='';
+        vaultBusy=true;
+        const g=generation; ui.setBusy(el('tech-vault-submit'),true,'Aguarde...');
+        try {
+            if(requestedMode==='phraseSetup') {
+                if(!onlineReady || pass!==confirmation) throw Error('Informe duas frases-senha iguais e entre online.');
+                await vault.setup(pass,api);boundSession=true;
+            } else if(requestedMode==='deviceSetup') {
+                if(!onlineReady) throw Error('Entre online para ativar.');
+                await vault.setupDevice(api,auth.getSession);boundSession=true;
+            } else if(requestedMode==='deviceMigrate') {
+                if(!onlineReady) throw Error('Conecte-se para trocar a proteção.');
+                await vault.migrateDevice(api,auth.getSession);boundSession=true;
+            } else {
+                if(requestedMode==='deviceUnlock') await vault.openDevice(); else {
+                    // Cofre legado não contém sessão online; exige login se servidor acessível.
+                    if(navigator.onLine && !auth.getSession()) {
+                        try {
+                            await api.get('/sync/status',{auth:false,retryUnauthorized:false});
+                            throw Error('Entre online antes de desbloquear.');
+                        } catch(error) {if(!isNetwork(error))throw Error('O servidor está disponível. Entre online antes de desbloquear.');}
+                    }
+                    await vault.open(pass);
+                }
+                if(g!==generation) { vault.lock(); return; }
+                await resumeUnlocked();
+            }
+            if(g!==generation) {vault.lock();return;}
+            if(!canView()) throw Error('Cópia offline vencida. Conecte e entre online para sincronizar.');
+            await remember();
+            if(g!==generation) return;
+            lastAction=Date.now();lastSyncAttempt=Date.now();
+            showScreen('home'); navigate('inicio',true);
+            void updateVaultUI();
+        } catch(error) {
+            if(error.status===401 || error.status===403) {await vault.block().catch(()=>{});auth.forgetTechnicianSession();}
+            const hadOpen=vault.info();
+            // Cancelar a migração não apaga a cópia anterior.
+            if(requestedMode!=='deviceMigrate' || !hadOpen) {vault.lock();boundSession=false;if(!['deviceSetup','phraseSetup'].includes(requestedMode)||error.status===401||error.status===403)onlineReady=false;}
+            if(g===generation) showFeedback(el('tech-vault-feedback'),errorMessage(error));
+        } finally { vaultBusy=false; ui.setBusy(el('tech-vault-submit'),false); }
+    });
+    el('tech-vault-fallback').addEventListener('click',()=>{if(!vaultBusy)selectMode('phraseSetup');});
+    el('tech-offline-upgrade').addEventListener('click',()=>{if(!vaultBusy && onlineReady && vault.info()?.method==='phrase')selectMode('deviceMigrate');});
+    el('tech-offline-login').addEventListener('click',()=>void openVaultForm());
+    el('tech-offline-enable').addEventListener('click',()=>void openVaultForm());
+    el('tech-offline-lock').addEventListener('click',()=>lockView('Acesso local bloqueado.'));
+    el('tech-vault-back').addEventListener('click',()=>{
+        if(vaultBusy) { lockView('Operação cancelada.'); return; }
+        if(onlineReady) showScreen('home'); else showScreen('login');
+    });
+    el('tech-vault-erase').addEventListener('click',async()=>{
+        if(vaultBusy || !window.confirm('Apagar os dados deste navegador? Consultas ainda não enviadas serão perdidas. Esta ação não pode ser desfeita.')) return;
+        try { await vault.erase(); lockView('Cópia local apagada.'); }
+        catch(error) { showFeedback(el('tech-vault-feedback'),errorMessage(error)); }
+    });
+    async function retrieve(path, local) {
+        if(!canView()) throw Error('Entre ou desbloqueie o modo offline.');
+        if(onlineReady && navigator.onLine) {
+            try { const value=await api.get(path); await remember(); return value; }
+            catch(error) {
+                if(!isNetwork(error)) {
+                    if(error.status===401 || error.status===403) { await vault.block().catch(()=>{}); lockView('Acesso não autorizado. Entre novamente.'); }
+                    throw error;
+                }
+                onlineReady=false; void updateVaultUI();
+            }
+        }
+        if(!vault.info()) throw Error('Sem conexão. Ative o modo offline enquanto estiver conectado.');
+        const result=await local(); void updateVaultUI(); return result;
+    }
 	const screens = [...document.querySelectorAll('[data-screen]')];
 	const loginForm = document.querySelector('#tech-login-form');
 	const companyInput = document.querySelector('#tech-company');
@@ -128,7 +319,7 @@
 		resultsTitle.textContent = 'Pesquisando...';
 		ui.setMessage(resultsMessage, '');
 		try {
-			const clients = await api.get(`/clientes?q=${encodeURIComponent(cleanQuery)}&page=0&size=50`);
+			const clients = await retrieve(`/clientes?q=${encodeURIComponent(cleanQuery)}&page=0&size=50`, () => vault.search(cleanQuery));
 			if (requestId !== searchRequestId) return;
 			const filtered = clients.filter((client) => normalize(client.nome).includes(normalize(cleanQuery))
 				|| normalize(client.codigo).includes(normalize(cleanQuery)));
@@ -234,7 +425,7 @@
 	}
 
 	async function openClient(client) {
-		if (!client?.id) return;
+		if (!client?.id || !canView()) return;
 		const requestId = ++clientRequestId;
 		activeClient = client;
 		returnScreen = currentScreen === 'results' ? 'results' : 'home';
@@ -251,7 +442,7 @@
 		showScreen('client');
 		navigate('cliente');
 		try {
-			const detail = await api.get(`/clientes/${Number(client.id)}`);
+			const detail = await retrieve(`/clientes/${Number(client.id)}`, () => vault.consult(client.id));
 			if (requestId !== clientRequestId) return;
 			activeClient = detail;
 			document.querySelector('#tech-client-name').textContent = detail.nome;
@@ -335,23 +526,35 @@
 	}
 
 	async function loadRevision() {
+        if(vault.info()) { await synchronize(); return; }
+        const g=generation;
 		try {
 			const status = await api.get('/sync/status');
-			document.querySelector('#tech-revision').textContent = `Revisão atual: ${status.revisao}`;
-			document.querySelector('#tech-sync-time').textContent = ui.formatDate(status.atualizadoEm, true);
-			showFeedback(document.querySelector('#tech-home-feedback'), 'Revisão consultada. Os dados de clientes são carregados sob demanda.', 'info');
+			if(g!==generation) return;
+            onlineReady=true;
+            document.querySelector('#tech-revision').textContent = `Revisão atual: ${status.revisao}`;
+			void updateVaultUI();
+			showFeedback(document.querySelector('#tech-home-feedback'), 'Conectado. Ative o acesso offline para baixar os dados neste dispositivo.', 'info');
 		} catch (error) {
-			showFeedback(document.querySelector('#tech-home-feedback'), ui.errorMessage(error));
+			if(g!==generation) return;
+            onlineReady=false; updateConnectionStatus();
+            showFeedback(document.querySelector('#tech-home-feedback'), ui.errorMessage(error));
+            if(error.status===401 || error.status===403) lockView('Entre novamente.');
 		}
 	}
 
 	function updateConnectionStatus() {
 		const state = document.querySelector('#tech-online-state');
-		document.querySelector('#tech-online-label').textContent = navigator.onLine ? 'Online' : 'Sem conexão';
-		state.classList.toggle('is-offline', !navigator.onLine);
+		document.querySelector('#tech-online-label').textContent = onlineReady && navigator.onLine ? 'Online' : 'Sem conexão';
+		state.classList.toggle('is-offline', !(onlineReady && navigator.onLine));
 	}
 
 	async function logout() {
+        if(vault.supported()) {
+            try {await vault.signOut();}
+            catch(error){showFeedback(offlineFeedback(),'Não foi possível encerrar o acesso local. '+errorMessage(error));return;}
+        }
+        resetView();
 		searchRequestId += 1;
 		window.clearTimeout(searchTimer);
 		const button = document.querySelector('#tech-logout');
@@ -378,6 +581,7 @@
 			ui.setBusy(button, false);
 			navigate('login', true);
 			showScreen('login');
+            void updateVaultUI();
 		}
 	}
 
@@ -392,7 +596,8 @@
 		const button = loginForm.querySelector('[type="submit"]');
 		ui.setBusy(button, true, 'Entrando...');
 		try {
-			const session = await auth.login({
+			resetView();
+            const session = await auth.login({
 				empresa: company,
 				email: emailInput.value.trim(),
 				senha: passwordInput.value
@@ -402,9 +607,11 @@
 				window.location.assign('../index.html');
 				return;
 			}
-			showScreen('home');
+			onlineReady=true; lastAction=Date.now();
+            showScreen('home');
 			navigate('inicio', true);
-			void loadRevision();
+			await loadRevision();
+            if(onlineReady && vault.supported()) await openVaultForm();
 		} catch (error) {
 			showFeedback(loginFeedback, ui.errorMessage(error));
 		} finally {
@@ -428,6 +635,7 @@
 	document.querySelectorAll('[data-search-form]').forEach((form) => {
 		form.addEventListener('submit', (event) => {
 			event.preventDefault();
+            if(!canView()) { lockView('Entre ou desbloqueie o acesso offline.'); return; }
 			currentQuery = form.elements.query.value;
 			searchInputs.forEach((input) => { input.value = currentQuery; });
 			showScreen('results');
@@ -435,6 +643,7 @@
 			void searchClients(currentQuery);
 		});
 		form.elements.query.addEventListener('input', () => {
+            if(!canView()) { lockView('Entre ou desbloqueie o acesso offline.'); return; }
 			currentQuery = form.elements.query.value;
 			searchInputs.forEach((input) => {
 				if (input !== form.elements.query) input.value = currentQuery;
@@ -468,7 +677,7 @@
 	});
 
 	window.addEventListener('popstate', () => {
-		if (auth.getSession()?.perfil !== 'TECNICO') { clearClientDetails(); showScreen('login'); return; }
+		if (!canView()) { clearClientDetails(); showScreen('login'); return; }
 		const route = window.location.hash;
 		if (route.startsWith('#inicio')) {
 			clearClientDetails();
@@ -481,11 +690,22 @@
 			showScreen('client');
 		} else {
 			clearClientDetails();
-			showScreen(auth.getSession()?.perfil === 'TECNICO' ? 'home' : 'login');
+			showScreen(canView() ? 'home' : 'login');
 		}
 	});
-	window.addEventListener('online', updateConnectionStatus);
-	window.addEventListener('offline', updateConnectionStatus);
+	window.addEventListener('online',()=>{
+        if(vault.info() && !auth.getSession()) { lockView('Conexão voltou. Entre online para enviar as consultas pendentes.'); return; }
+        if(currentScreen!=='login' && currentScreen!=='vault') void loadRevision();
+        updateConnectionStatus();
+    });
+    window.addEventListener('offline',()=>{onlineReady=false; updateConnectionStatus();});
+    ['pointerdown','keydown','touchstart'].forEach(type=>window.addEventListener(type,()=>{lastAction=Date.now();},{passive:true}));
+    window.setInterval(()=>{
+        if(vault.info() && (Date.now()-lastAction>=300000 || (vault.info().state==='expired' && !onlineReady))) lockView('Acesso offline bloqueado. Desbloqueie novamente.');
+        else if(vault.info() && navigator.onLine && auth.getSession() && ['home','results','client'].includes(currentScreen) && Date.now()-lastSyncAttempt>=60000 && !syncing) void synchronize();
+    },15000);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden && vault.info() && !vaultBusy) lockView('Acesso local bloqueado ao sair da tela.');});
+    window.addEventListener('pagehide',()=>{if(vault.info() || vaultBusy) lockView();});
 
 	const currentSession = auth.getSession();
 	const notice = auth.takeNotice();
@@ -494,11 +714,18 @@
 		window.location.replace('../index.html');
 		return;
 	}
-	if (currentSession?.perfil === 'TECNICO') {
-		showScreen('home');
-		void loadRevision();
-	}
-	renderRecentClients();
-	updateConnectionStatus();
-	if (window.location.hash === '#login' && currentSession) navigate('inicio', true);
+    async function initialize() {
+        renderRecentClients();
+        updateConnectionStatus();
+        deviceAvailable=await vault.deviceSupported();
+        await updateVaultUI();
+        let method=null;
+        try { if(vault.supported())method=await vault.method(); } catch {}
+        if(method==='device') {await openVaultForm();return;}
+        if(currentSession?.perfil==='TECNICO' && navigator.onLine && window.location.hash!=='#login') {
+            showScreen('home');await loadRevision();
+            if(onlineReady && vault.supported())await openVaultForm();
+        }
+    }
+    void initialize();
 })();
