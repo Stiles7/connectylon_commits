@@ -1,0 +1,23 @@
+{
+  "framework": null,
+  "buildCommand": "node build-homologacao.cjs",
+  "outputDirectory": "dist-homologacao",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/frontend/pages/login.html",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/service-worker.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
+}

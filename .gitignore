@@ -36,3 +36,6 @@ Thumbs.db
 *.dump
 /*.zip
 /comparacao-gerencia.txt
+
+# Build de homologacao
+/dist-homologacao/
