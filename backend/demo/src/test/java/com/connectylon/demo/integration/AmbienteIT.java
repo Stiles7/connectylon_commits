@@ -1,11 +1,10 @@
 package com.connectylon.demo.integration;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.sql.SQLException;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,6 +12,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+
 import com.connectylon.demo.integration.support.PostgreSqlTestContainerConfiguration;
 
 @SpringBootTest
@@ -77,12 +77,12 @@ class AmbienteIT {
     }
 
     @Test
-    void deveAplicarAsMigrationsV1AV3() {
+    void deveAplicarAsMigrationsV1AV6() {
         List<String> versoes = db.queryForList(
             "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
             String.class
         );
 
-        assertEquals(List.of("1", "2", "3"), versoes);
+        assertEquals(List.of("1", "2", "3", "4", "5", "6"), versoes);
     }
 }
