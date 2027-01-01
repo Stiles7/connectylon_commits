@@ -11,7 +11,7 @@
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-	<link rel="stylesheet" href="../assets/technician-app.css?v=39">
+	<link rel="stylesheet" href="../assets/technician-app.css?v=40">
 	<script src="../assets/api-config.js" defer></script>
 	<script src="../assets/api.js" defer></script>
 	<script src="../assets/auth.js" defer></script>
@@ -26,9 +26,8 @@
 <body class="technician-app-body">
 	<main class="tech-app" id="tech-app">
 		<section class="tech-screen tech-startup-screen" data-screen="loading" aria-label="Carregando Connect Ylon">
-			<img src="../assets/img/connect-ylon-stacked-light.svg" alt="Connect Ylon">
-			<span class="tech-startup-spinner" aria-hidden="true"></span>
-			<p role="status">Preparando acesso...</p>
+			<img class="tech-startup-icon" src="../assets/img/connect-ylon-loading.svg" width="160" height="160" alt="" aria-hidden="true">
+			<p class="tech-startup-status" role="status">Preparando acesso...</p>
 			<noscript>Ative o JavaScript para acessar o aplicativo.</noscript>
 		</section>
 		<section class="tech-screen tech-login-screen" data-screen="login" aria-labelledby="tech-login-title" hidden>

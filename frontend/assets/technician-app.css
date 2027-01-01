@@ -988,27 +988,28 @@ body.technician-app-body {
 /* Oculta dados técnicos na breve transição para segundo plano/recarregamento. */
 body.tech-private-hidden, body.tech-private-hidden * { visibility: hidden !important; }
 
-/* V6.2.1: estado neutro durante a recuperação da sessão; nenhum dado técnico. */
+/* V6.2.2 — Conexão: símbolo original animado, sem texto visual ou spinner. */
 .tech-startup-screen {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 16px;
     padding-inline: 24px;
     text-align: center;
 }
-.tech-startup-screen img { width: 200px; height: 152px; object-fit: contain; }
-.tech-startup-screen p { margin: 0; font-size: 14px; color: var(--tech-muted); }
-.tech-startup-spinner {
-    width: 28px;
-    height: 28px;
-    border: 3px solid #dce6f9;
-    border-top-color: #2864ed;
-    border-radius: 50%;
-    animation: tech-startup-spin .85s linear infinite;
+.tech-startup-icon {
+    display: block;
+    width: clamp(148px, 40vw, 176px);
+    height: auto;
 }
-@keyframes tech-startup-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-    .tech-startup-spinner { animation: none; }
+/* Mantém a mensagem de estado disponível para leitores de tela. */
+.tech-startup-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }

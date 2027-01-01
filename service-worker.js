@@ -1,4 +1,4 @@
-const CACHE_NAME = 'connect-ylon-shell-v39-startup-screen';
+const CACHE_NAME = 'connect-ylon-shell-v40-connection-loading';
 const APP_SHELL = [
 	'./frontend/',
 	'./frontend/index.html',
@@ -43,6 +43,7 @@ const APP_SHELL = [
 	'./frontend/assets/users-page.js',
 	'./frontend/assets/img/connect-ylon-app-icon.svg',
 	'./frontend/assets/img/connect-ylon-icon.svg',
+	'./frontend/assets/img/connect-ylon-loading.svg',
 	'./frontend/assets/img/connect-ylon-stacked-dark.svg',
 	'./frontend/assets/img/connect-ylon-stacked-light.svg',
 	'./frontend/assets/img/camera-security.png',
