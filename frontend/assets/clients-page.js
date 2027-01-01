@@ -596,10 +596,12 @@
 	clientsSearch.value = initialSearch;
 	currentQuery = initialSearch.trim();
 	const requestedClientId = Number(new URLSearchParams(window.location.search).get('clienteId'));
-	void loadClients().then(() => {
+	const initialClients = loadClients().then(() => {
 		if (Number.isSafeInteger(requestedClientId) && requestedClientId > 0) {
 			if (currentClients.some(c=>Number(c.id)===requestedClientId&&c.textual)) location.assign('dados-cliente.html?id='+requestedClientId); else void openClient(requestedClientId);
 		}
 	});
-	if (manager) void loadSummary();
+	const initialLoads = [initialClients];
+	if (manager) initialLoads.push(loadSummary());
+	window.connectYlonStartup?.waitFor(initialLoads);
 })();

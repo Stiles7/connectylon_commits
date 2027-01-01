@@ -53,6 +53,6 @@
 		errorMessage: ui.errorMessage
 	});
 
-	void loadDashboard();
-	void importsPager.reset();
+	const initialLoads = [loadDashboard(), importsPager.reset()];
+	window.connectYlonStartup?.waitFor(initialLoads);
 })();

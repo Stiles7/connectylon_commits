@@ -3,7 +3,7 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-	<meta name="theme-color" content="#3D86FF">
+	<meta name="theme-color" content="#0B1533" data-cy-resting-theme="#3D86FF">
 	<meta name="description" content="Consulta técnica de clientes Connect Ylon">
 	<title>Connect Ylon Técnico</title>
 	<link rel="manifest" href="../../manifest.webmanifest">
@@ -11,7 +11,9 @@
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-	<link rel="stylesheet" href="../assets/technician-app.css?v=40">
+	<link rel="stylesheet" href="../assets/technician-app.css?v=42">
+	<link rel="stylesheet" href="../assets/css/startup.css?v=42">
+	<script src="../assets/startup.js?v=42" data-startup-area="tech"></script>
 	<script src="../assets/api-config.js" defer></script>
 	<script src="../assets/api.js" defer></script>
 	<script src="../assets/auth.js" defer></script>
@@ -20,13 +22,14 @@
 	<script src="../assets/pwa.js" defer></script>
 	<script src="../assets/text-record.js" defer></script>
 	<script src="../assets/offline-vault.js" defer></script>
-	<script src="../assets/technician-app.js?v=39" defer></script>
+	<script src="../assets/technician-app.js?v=42" defer></script>
 	<link rel="stylesheet" href="../assets/css/text-record.css">
 </head>
 <body class="technician-app-body">
 	<main class="tech-app" id="tech-app">
-		<section class="tech-screen tech-startup-screen" data-screen="loading" aria-label="Carregando Connect Ylon">
-			<img class="tech-startup-icon" src="../assets/img/connect-ylon-loading.svg" width="160" height="160" alt="" aria-hidden="true">
+		<section id="cy-startup" class="tech-screen tech-startup-screen cy-startup-overlay" data-screen="loading" aria-label="Carregando Connect Ylon">
+			<img class="cy-opening-brand" src="../assets/img/connect-ylon-opening.svg" width="1051" height="746" alt="" aria-hidden="true">
+			<img class="tech-startup-icon cy-loading-brand" src="../assets/img/connect-ylon-loading.svg" width="160" height="160" alt="" aria-hidden="true">
 			<p class="tech-startup-status" role="status">Preparando acesso...</p>
 			<noscript>Ative o JavaScript para acessar o aplicativo.</noscript>
 		</section>

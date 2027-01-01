@@ -5,9 +5,21 @@
 	"start_url": "./frontend/pages/tecnico.html",
 	"scope": "./",
 	"display": "standalone",
-	"background_color": "#f4f6fa",
-	"theme_color": "#3D86FF",
+	"background_color": "#0B1533",
+	"theme_color": "#0B1533",
 	"icons": [
+		{
+			"src": "./frontend/assets/img/connect-ylon-night-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "./frontend/assets/img/connect-ylon-night-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		},
 		{
 			"src": "./frontend/assets/img/connect-ylon-app-icon.svg",
 			"sizes": "512x512",

@@ -9,7 +9,7 @@ function fixture({online=true,logged=true,method='phrase',resume=false,resumeErr
     const els=new Map(), events={}, docEvents={}, timers=new Map();
     let releaseResume,releaseStatus;
     const resumeGate=new Promise(r=>releaseResume=r), statusGate=new Promise(r=>releaseStatus=r);
-    const transitions=[];
+    const transitions=[], startupFinished=[];
     let now=Date.now(), nextTimer=0, opened=false, prepared=0, locked=0, sync=0;
     class Clock extends Date { constructor(...a){super(...(a.length?a:[now]));}static now(){return now;} }
     function el(id) {
@@ -39,11 +39,12 @@ function fixture({online=true,logged=true,method='phrase',resume=false,resumeErr
     const cancel=id=>timers.delete(id);
     class ApiError extends Error {constructor(status){super('API error');this.status=status;}}
     const window={connectYlonAuth:auth,connectYlonApi:{ApiError,get:async()=>{if(holdStatus)await statusGate;if(statusError)throw new ApiError(statusError);return {revisao:7};}},
+        connectYlonStartup:{finish:()=>startupFinished.push(screens.find(e=>!e.hidden)?.dataset.screen)},
         connectYlonUi:{setMessage:(e,m)=>{e.textContent=m;e.hidden=!m;},formatDate:()=>'',errorMessage:e=>e.message},connectYlonOffline:vault,connectYlonEquipment:{},
         location,history:{replaceState:(_,__,hash)=>location.hash=hash,pushState:(_,__,hash)=>location.hash=hash},addEventListener:(n,fn)=>events[n]=fn,
         setInterval:fn=>{events.interval=fn;},setTimeout:schedule,clearTimeout:cancel};
     vm.runInNewContext(source,{window,document,navigator,Date:Clock,clearTimeout:cancel,setTimeout:schedule});
-    return {el,document,navigator,events,docEvents,transitions,releaseResume,releaseStatus,active:()=>screens.find(e=>!e.hidden)?.dataset.screen,
+    return {el,document,navigator,events,docEvents,transitions,startupFinished,releaseResume,releaseStatus,active:()=>screens.find(e=>!e.hidden)?.dataset.screen,
         opened:()=>opened,prepared:()=>prepared,locked:()=>locked,sync:()=>sync,
         settle:()=>new Promise(r=>setImmediate(r)),advance:ms=>{now+=ms;for(const [id,t] of timers)if(t.at<=now){timers.delete(id);t.fn();}}};
 }
@@ -95,4 +96,13 @@ test('sem sessão recuperável exibe login ou biometria somente após verificar 
 test('sessão online recusada não exibe tela de clientes; falha de início retorna ao login',async()=>{
  const f=fixture({statusError:401});await f.settle();assert.equal(f.active(),'login');assert.deepEqual(f.transitions,['login']);
  const failure=fixture({failInit:true});await failure.settle();assert.equal(failure.active(),'login');assert.match(failure.el('tech-login-feedback').textContent,/Não foi possível preparar/);
+});
+
+
+test('transição visual só começa depois de decidir tela legítima online ou offline',async()=>{
+ const f=fixture({holdResume:true,holdStatus:true});await f.settle();assert.deepEqual(f.startupFinished,[]);
+ f.releaseResume();await f.settle();assert.deepEqual(f.startupFinished,[]);
+ f.releaseStatus();await f.settle();assert.deepEqual(f.startupFinished,['home']);
+ const offline=fixture({online:false,logged:false,resume:true});await offline.settle();assert.deepEqual(offline.startupFinished,['home']);
+ const rejected=fixture({statusError:401});await rejected.settle();assert.deepEqual(rejected.startupFinished,['login']);
 });

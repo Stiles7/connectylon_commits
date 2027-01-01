@@ -919,6 +919,6 @@
 	});
 
 	renderPreview();
-	void loadClientRegistry();
-	void loadHistory();
+	const initialLoads = [loadClientRegistry(), loadHistory()];
+	window.connectYlonStartup?.waitFor(initialLoads);
 })();

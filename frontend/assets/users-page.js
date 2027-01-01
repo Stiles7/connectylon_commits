@@ -293,6 +293,6 @@
 		}
 	});
 
-	void loadUsers();
-	void loadDevices();
+	const initialLoads = [loadUsers(), loadDevices()];
+	window.connectYlonStartup?.waitFor(initialLoads);
 })();

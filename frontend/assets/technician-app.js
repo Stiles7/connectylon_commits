@@ -247,10 +247,12 @@
 	};
 
 	function showScreen(name) {
+		const leavingStartup = currentScreen === 'loading' && name !== 'loading';
 		currentScreen = name;
 		screens.forEach((screen) => {
 			screen.hidden = screen.dataset.screen !== name;
 		});
+		if (leavingStartup) window.connectYlonStartup?.finish();
 	}
 
 	function clearClientDetails() {

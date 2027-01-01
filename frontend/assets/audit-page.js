@@ -205,5 +205,6 @@
 		if (event.target === detailDialog) detailDialog.close();
 	});
 
-	void loadAudit();
+	const initialLoad = loadAudit();
+	window.connectYlonStartup?.waitFor([initialLoad]);
 })();

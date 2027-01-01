@@ -20,6 +20,7 @@
 
 	const currentSession = window.connectYlonAuth.getSession();
 	if (currentSession) redirectForProfile(currentSession.perfil);
+	else { try { window.sessionStorage.removeItem('connectylon.startup.admin.seen'); } catch {} }
 
 	companyInput.addEventListener('input', () => {
 		const formatted = window.connectYlonUi.formatCnpj(companyInput.value);

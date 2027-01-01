@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="../assets/css/manage-clients.css">
 <link rel="stylesheet" href="../assets/css/referencia-visual.css">
 <link rel="stylesheet" href="../assets/css/text-record.css">
+<link rel="stylesheet" href="../assets/css/startup.css?v=42">
+<script src="../assets/startup.js?v=42" data-startup-area="admin"></script>
 <script src="../assets/api-config.js" defer></script>
 <script src="../assets/api.js" defer></script>
 <script src="../assets/auth.js" defer></script>
@@ -22,6 +24,11 @@
 <script src="../assets/text-client-page.js" defer></script>
 </head>
 <body>
+	<section id="cy-startup" class="cy-startup-overlay" aria-label="Carregando Connect Ylon" hidden>
+		<img class="cy-opening-brand" src="../assets/img/connect-ylon-opening.svg" width="1051" height="746" alt="" aria-hidden="true">
+		<img class="cy-loading-brand" src="../assets/img/connect-ylon-loading.svg" width="210" height="210" alt="" aria-hidden="true">
+		<p class="cy-startup-status" role="status">Carregando painel...</p>
+	</section>
 <connect-ylon-sidebar base="../"></connect-ylon-sidebar>
 <main class="content client-page">
 <header class="page-header"><div><h1>Dados do cliente</h1><p>Consulte os dados do cadastro e dos equipamentos.</p></div><a class="text-back" href="cliente.html" id="text-back">← Clientes</a></header>

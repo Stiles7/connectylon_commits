@@ -100,6 +100,11 @@
 	});
 	window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 	window.addEventListener('pagehide',()=>{client=null;historical=null;$('text-view').replaceChildren();$('history-view').replaceChildren();$('text-input').value='';});
-	if(!Number.isSafeInteger(id)||id<=0){ui.setMessage($('text-message'),'Cliente inválido.');return;}
-	void load().then(()=>{if(manager&&client.ativo&&params.get('editar')==='1')editing(true);}).catch(e=>ui.setMessage($('text-message'),ui.errorMessage(e)));
+	if(!Number.isSafeInteger(id)||id<=0){
+		ui.setMessage($('text-message'),'Cliente inválido.');
+		window.connectYlonStartup?.waitFor([]);
+		return;
+	}
+	const initialLoad = load().then(()=>{if(manager&&client.ativo&&params.get('editar')==='1')editing(true);}).catch(e=>ui.setMessage($('text-message'),ui.errorMessage(e)));
+	window.connectYlonStartup?.waitFor([initialLoad]);
 })();
