@@ -1,4 +1,4 @@
-const CACHE_NAME = 'connect-ylon-shell-v37-device-unlock';
+const CACHE_NAME = 'connect-ylon-shell-v38-transient-reload';
 const APP_SHELL = [
 	'./frontend/',
 	'./frontend/index.html',
@@ -83,4 +83,47 @@ self.addEventListener('fetch', (event) => {
 	event.respondWith(caches.open(CACHE_NAME).then(cache =>
 		cache.match(event.request, { ignoreSearch: true }).then(response => response || fetch(event.request))
 	));
+});
+
+// Entrega de chave temporária para um único recarregamento da mesma sessão de aba.
+// Nenhuma chave ou dado de cliente é gravado pelo worker.
+const reloadGrants = new Map();
+const RELOAD_WINDOW = 15000;
+const TECH_PATH = new URL('./frontend/pages/tecnico.html', self.location.href).pathname;
+function removeGrant(token) {
+    const grant=reloadGrants.get(token);
+    if(grant) {clearTimeout(grant.timer);reloadGrants.delete(token);}
+}
+function pruneGrants(now) {
+    for(const [token,grant] of reloadGrants) if(grant.expiresAt<=now)removeGrant(token);
+}
+self.addEventListener('message', event=>{
+    const msg=event.data, source=event.source;
+    if(!msg || source?.type!=='window' || !source.id || !source.url) return;
+    const url=new URL(source.url);
+    if(url.origin!==self.location.origin || url.pathname!==TECH_PATH ||
+        typeof msg.token!=='string' || !/^[a-f0-9-]{36}$/i.test(msg.token)) return;
+    const now=Date.now();pruneGrants(now);
+    if(msg.type==='CY_RELOAD_REVOKE') {removeGrant(msg.token);return;}
+    if(msg.type==='CY_RELOAD_OFFER') {
+        const key=msg.key;
+        if(!key || key.extractable!==false || key.type!=='secret' || key.algorithm?.name!=='AES-GCM' ||
+            key.algorithm?.length!==256 || !key.usages?.includes('encrypt') || !key.usages?.includes('decrypt') ||
+            typeof msg.version!=='string' || !Number.isFinite(msg.expiresAt) || msg.expiresAt<=now ||
+            !Number.isFinite(msg.idleUntil) || msg.idleUntil<=now) return;
+        for(const [token,grant] of reloadGrants) if(grant.clientId===source.id)removeGrant(token);
+        if(reloadGrants.size>=16)removeGrant(reloadGrants.keys().next().value);
+        removeGrant(msg.token);
+        const idleUntil=Math.min(msg.idleUntil,now+300000);
+        const expiresAt=Math.min(msg.expiresAt,idleUntil,now+RELOAD_WINDOW);
+        const timer=setTimeout(()=>removeGrant(msg.token),expiresAt-now);
+        reloadGrants.set(msg.token,{key,version:msg.version,expiresAt,idleUntil,clientId:source.id,timer});
+        return;
+    }
+    if(msg.type==='CY_RELOAD_TAKE' && event.ports?.[0]) {
+        const grant=reloadGrants.get(msg.token);
+        // A concessão só é retirada uma vez; o prazo não se renova.
+        removeGrant(msg.token);
+        event.ports[0].postMessage(grant ? {key:grant.key,version:grant.version,expiresAt:grant.expiresAt,idleUntil:grant.idleUntil}:null);
+    }
 });

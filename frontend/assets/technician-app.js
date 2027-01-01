@@ -6,15 +6,17 @@
     const vault = window.connectYlonOffline;
     let onlineReady = false, mode = 'unlock', syncing = false, lastAction = Date.now(), generation = 0;
     let vaultBusy = false, deviceAvailable=false, boundSession=false, lastSyncAttempt=0;
+    const IDLE_MS=300000, HIDDEN_GRACE_MS=10000;
+    let hiddenAt=null, hiddenTimer=null, leaving=false, endingSession=false;
     const el = id => document.getElementById(id);
     const vaultForm = el('tech-vault-form');
     const offlineFeedback = () => el('tech-home-feedback');
     const errorMessage = error => error instanceof api.ApiError ? ui.errorMessage(error) : (error?.message || 'Falha na operação.');
     const isNetwork = e => e instanceof api.ApiError && e.status === 0;
     function canView() { return onlineReady || (vault.info() && vault.info().state !== 'expired'); }
-    function resetView() {
+    function resetView(preserveReload=false) {
         generation++; onlineReady = false; boundSession=false;
-        vault.lock();
+        vault.lock(preserveReload);
         searchRequestId++; clearTimeout(searchTimer);
         recentClients.clear(); clearClientDetails();
         currentQuery = ''; searchInputs.forEach(input => input.value = '');
@@ -53,8 +55,8 @@
         const create=mode==='phraseSetup'||mode==='deviceSetup';
         el('tech-vault-title').textContent=create?'Ativar acesso offline':mode==='deviceMigrate'?'Trocar proteção local':'Desbloquear acesso offline';
         el('tech-vault-description').textContent=({
-            phraseSetup:'Este navegador não oferece a proteção do dispositivo. Crie uma frase-senha exclusiva de pelo menos 12 caracteres.',
-            phraseUnlock:'Informe a frase-senha da V6.0. Após desbloquear online, poderá trocar para biometria/PIN.',
+            phraseSetup:'Crie uma frase-senha exclusiva de pelo menos 12 caracteres. Você poderá tentar a proteção do aparelho depois, se disponível.',
+            phraseUnlock:'Informe sua frase-senha offline. Após desbloquear online, poderá tentar usar biometria/PIN.',
             deviceSetup:'Confirme a biometria ou o PIN solicitado pelo aparelho. Depois os clientes serão baixados automaticamente.',
             deviceUnlock:'Confirme o desbloqueio do próprio aparelho para abrir seus dados. Não é a senha da conta.',
             deviceMigrate:'A cópia e as consultas pendentes serão preservadas. Confirme o desbloqueio do aparelho para substituir a frase-senha.'
@@ -75,10 +77,11 @@
         if (!vault.supported()) { showFeedback(loginFeedback,'Acesso offline requer HTTPS ou localhost.'); return; }
         try {
             const method=await vault.method();
-            deviceAvailable=await vault.deviceSupported();
+            const preferredDevice=await vault.deviceSupported();
+            deviceAvailable=vault.deviceCanAttempt();
             if(g!==generation) return;
             if(!method && !onlineReady) { showFeedback(loginFeedback,'Entre online para ativar o acesso offline.'); return; }
-            selectMode(method==='device'?'deviceUnlock':method==='phrase'?'phraseUnlock':deviceAvailable?'deviceSetup':'phraseSetup');
+            selectMode(method==='device'?'deviceUnlock':method==='phrase'?'phraseUnlock':preferredDevice?'deviceSetup':'phraseSetup');
         } catch(error) { showFeedback(loginFeedback,errorMessage(error)); }
     }
     async function remember() {
@@ -534,7 +537,9 @@
             onlineReady=true;
             document.querySelector('#tech-revision').textContent = `Revisão atual: ${status.revisao}`;
 			void updateVaultUI();
-			showFeedback(document.querySelector('#tech-home-feedback'), 'Conectado. Ative o acesso offline para baixar os dados neste dispositivo.', 'info');
+            const method=vault.supported()?await vault.method().catch(()=>null):null;
+            if(g!==generation)return;
+            showFeedback(document.querySelector('#tech-home-feedback'), method?'Conectado. A cópia offline está bloqueada; desbloqueie para sincronizar consultas e cadastros.':'Conectado. Ative o acesso offline para baixar os dados neste dispositivo.', 'info');
 		} catch (error) {
 			if(g!==generation) return;
             onlineReady=false; updateConnectionStatus();
@@ -550,9 +555,10 @@
 	}
 
 	async function logout() {
+        if(endingSession)return;endingSession=true;vault.discardReload();
         if(vault.supported()) {
             try {await vault.signOut();}
-            catch(error){showFeedback(offlineFeedback(),'Não foi possível encerrar o acesso local. '+errorMessage(error));return;}
+            catch(error){endingSession=false;showFeedback(offlineFeedback(),'Não foi possível encerrar o acesso local. '+errorMessage(error));return;}
         }
         resetView();
 		searchRequestId += 1;
@@ -579,6 +585,7 @@
 			copyFeedback.hidden = true;
 			copyFeedback.classList.remove('is-visible', 'is-error');
 			ui.setBusy(button, false);
+            endingSession=false;
 			navigate('login', true);
 			showScreen('login');
             void updateVaultUI();
@@ -701,11 +708,48 @@
     window.addEventListener('offline',()=>{onlineReady=false; updateConnectionStatus();});
     ['pointerdown','keydown','touchstart'].forEach(type=>window.addEventListener(type,()=>{lastAction=Date.now();},{passive:true}));
     window.setInterval(()=>{
-        if(vault.info() && (Date.now()-lastAction>=300000 || (vault.info().state==='expired' && !onlineReady))) lockView('Acesso offline bloqueado. Desbloqueie novamente.');
-        else if(vault.info() && navigator.onLine && auth.getSession() && ['home','results','client'].includes(currentScreen) && Date.now()-lastSyncAttempt>=60000 && !syncing) void synchronize();
+        if((vault.info() || onlineReady) && (Date.now()-lastAction>=IDLE_MS || (vault.info()?.state==='expired' && !onlineReady))) lockView('Acesso offline bloqueado. Desbloqueie novamente.');
+        else if(!document.hidden && vault.info() && navigator.onLine && auth.getSession() && ['home','results','client'].includes(currentScreen) && Date.now()-lastSyncAttempt>=60000 && !syncing) void synchronize();
     },15000);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden && vault.info() && !vaultBusy) lockView('Acesso local bloqueado ao sair da tela.');});
-    window.addEventListener('pagehide',()=>{if(vault.info() || vaultBusy) lockView();});
+    // Uma troca de tela curta (incluindo o início de um recarregamento) não destrói
+    // imediatamente a sessão. A interface fica oculta; se exceder a tolerância, bloqueia.
+    function restoreVisibility() { document.body.classList.remove('tech-private-hidden'); }
+    document.addEventListener('visibilitychange',()=>{
+        if(document.hidden) {
+            if((!vault.info() && !onlineReady) || vaultBusy)return;
+            hiddenAt=Date.now();
+            document.body.classList.add('tech-private-hidden');
+            clearTimeout(hiddenTimer);
+            hiddenTimer=setTimeout(()=>{
+                if(document.hidden && (vault.info() || onlineReady) && !vaultBusy) lockView('Acesso local bloqueado ao sair da tela.');
+            },HIDDEN_GRACE_MS);
+        } else {
+            clearTimeout(hiddenTimer);
+            if(hiddenAt!==null && Date.now()-hiddenAt>=HIDDEN_GRACE_MS && (vault.info() || onlineReady) && !vaultBusy)
+                lockView('Acesso local bloqueado ao sair da tela.');
+            hiddenAt=null;restoreVisibility();
+        }
+    });
+    window.addEventListener('pagehide',event=>{
+        clearTimeout(hiddenTimer);
+        if(event.persisted) {lockView();return;}
+        if(leaving)return;leaving=true;
+        const wasDevice=vault.info()?.method==='device';
+        const deadline=Math.min(lastAction+IDLE_MS,hiddenAt===null?Infinity:hiddenAt+HIDDEN_GRACE_MS);
+        const offered=!endingSession && !vaultBusy && !syncing && !!vault.info() && vault.prepareReload(deadline,lastAction+IDLE_MS);
+        if(vault.info() || vaultBusy || onlineReady) {
+            resetView(offered);
+            // Uma sessão de dispositivo só sobrevive cifrada no cofre, não como token
+            // aberto de uma página encerrada. O handoff permite restaurá-la no reload.
+            if(wasDevice)auth.forgetTechnicianSession();
+        }
+    });
+    window.addEventListener('pageshow',event=>{
+        if(!event.persisted)return;
+        hiddenAt=null;leaving=false;restoreVisibility();
+        // Voltar pelo cache de navegação nunca reabre um cofre bloqueado.
+        if(!canView()) {showScreen('login');void updateVaultUI();}
+    });
 
 	const currentSession = auth.getSession();
 	const notice = auth.takeNotice();
@@ -717,15 +761,47 @@
     async function initialize() {
         renderRecentClients();
         updateConnectionStatus();
-        deviceAvailable=await vault.deviceSupported();
+        deviceAvailable=vault.deviceCanAttempt();
         await updateVaultUI();
+        // Tenta a chave descartável do worker somente para um recarregamento real.
+        // Se o navegador encerrou o worker, voltamos ao fluxo normal, sem perder dados.
+        const g=generation;
+        try {
+            const resumed=await vault.resumeReload();
+            if(resumed) {
+                if(g!==generation){vault.lock();return;}
+                if(resumed.method==='phrase' && navigator.onLine && !auth.getSession()) {
+                    // Sem sessão, só preserve a consulta local quando o servidor não responde.
+                    try {
+                        await api.get('/sync/status',{auth:false,retryUnauthorized:false});
+                        throw Error('Entre online antes de desbloquear.');
+                    } catch(error) {if(!isNetwork(error))throw Error('O servidor está disponível. Entre online antes de desbloquear.');}
+                }
+                await resumeUnlocked();
+                if(g!==generation){vault.lock();return;}
+                await remember();
+                if(g!==generation){vault.lock();return;}
+                if(Date.now()>=resumed.idleUntil){lockView('Acesso local bloqueado por inatividade.');return;}
+                lastAction=Math.min(Date.now(),resumed.idleUntil-IDLE_MS);lastSyncAttempt=Date.now();
+                showScreen('home');navigate('inicio',true);void updateVaultUI();return;
+            }
+        } catch(error) {
+            if(error.status===401 || error.status===403) {
+                await vault.block().catch(()=>{});auth.forgetTechnicianSession();
+            }
+            resetView();
+        }
         let method=null;
         try { if(vault.supported())method=await vault.method(); } catch {}
-        if(method==='device') {await openVaultForm();return;}
-        if(currentSession?.perfil==='TECNICO' && navigator.onLine && window.location.hash!=='#login') {
+        if(auth.getSession()?.perfil==='TECNICO' && navigator.onLine && window.location.hash!=='#login') {
+            // A sessão online válida permite consultar o servidor mesmo que o cofre
+            // esteja fechado. Só solicite criação automática quando não houver cópia.
             showScreen('home');await loadRevision();
-            if(onlineReady && vault.supported())await openVaultForm();
+            if(onlineReady && vault.supported() && !method)await openVaultForm();
+            return;
         }
+        if(method==='device') {await openVaultForm();return;}
+        void updateVaultUI();
     }
     void initialize();
 })();

@@ -984,3 +984,6 @@ body.technician-app-body {
 #tech-vault-title { font-size:22px; margin:8px 0; }
 #tech-vault-description { line-height:1.5; }
 [data-screen="vault"] [hidden], .tech-offline-actions [hidden], #tech-offline-login[hidden] { display:none !important; }
+
+/* Oculta dados técnicos na breve transição para segundo plano/recarregamento. */
+body.tech-private-hidden, body.tech-private-hidden * { visibility: hidden !important; }
