@@ -214,7 +214,7 @@
 	const copyFeedback = document.querySelector('#tech-copy-feedback');
 	const recentClients = new Map();
 	let currentQuery = '';
-	let currentScreen = 'login';
+	let currentScreen = 'loading';
 	let returnScreen = 'home';
 	let activeClient = null;
 	let searchTimer;
@@ -684,6 +684,7 @@
 	});
 
 	window.addEventListener('popstate', () => {
+		if (currentScreen === 'loading') return;
 		if (!canView()) { clearClientDetails(); showScreen('login'); return; }
 		const route = window.location.hash;
 		if (route.startsWith('#inicio')) {
@@ -701,6 +702,7 @@
 		}
 	});
 	window.addEventListener('online',()=>{
+        if(currentScreen==='loading')return;
         if(vault.info() && !auth.getSession()) { lockView('Conexão voltou. Entre online para enviar as consultas pendentes.'); return; }
         if(currentScreen!=='login' && currentScreen!=='vault') void loadRevision();
         updateConnectionStatus();
@@ -748,7 +750,7 @@
         if(!event.persisted)return;
         hiddenAt=null;leaving=false;restoreVisibility();
         // Voltar pelo cache de navegação nunca reabre um cofre bloqueado.
-        if(!canView()) {showScreen('login');void updateVaultUI();}
+        if(currentScreen!=='loading' && !canView()) {showScreen('login');void updateVaultUI();}
     });
 
 	const currentSession = auth.getSession();
@@ -796,12 +798,21 @@
         if(auth.getSession()?.perfil==='TECNICO' && navigator.onLine && window.location.hash!=='#login') {
             // A sessão online válida permite consultar o servidor mesmo que o cofre
             // esteja fechado. Só solicite criação automática quando não houver cópia.
-            showScreen('home');await loadRevision();
+            const revisionGeneration=generation;
+            await loadRevision();
+            if(revisionGeneration!==generation)return;
+            showScreen('home');
             if(onlineReady && vault.supported() && !method)await openVaultForm();
             return;
         }
         if(method==='device') {await openVaultForm();return;}
         void updateVaultUI();
     }
-    void initialize();
+    void initialize().catch(()=>{
+        lockView('Não foi possível preparar o acesso. Entre ou desbloqueie novamente.');
+    }).finally(()=>{
+        // O login só aparece depois de decidir que não há sessão recuperável.
+        // Também cobre falha ou cancelamento da abertura do formulário offline.
+        if(currentScreen==='loading')showScreen('login');
+    });
 })();

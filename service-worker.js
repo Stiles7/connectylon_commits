@@ -1,4 +1,4 @@
-const CACHE_NAME = 'connect-ylon-shell-v38-transient-reload';
+const CACHE_NAME = 'connect-ylon-shell-v39-startup-screen';
 const APP_SHELL = [
 	'./frontend/',
 	'./frontend/index.html',
